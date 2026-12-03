@@ -22,6 +22,7 @@ export default function QuotationCorrection({ q }: { q: QuotationRow }) {
   }, [q.lines]);
 
   const [noLabor, setNoLabor] = useState(false);
+  const [excluded, setExcluded] = useState(false);
   const [prices, setPrices] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -32,6 +33,7 @@ export default function QuotationCorrection({ q }: { q: QuotationRow }) {
       .then((r) => r.json())
       .then((d) => {
         if (!alive) return;
+        setExcluded(Array.isArray(d.exclusions) && d.exclusions.includes(q.id));
         const ov = d.overrides?.[q.id];
         if (!ov) return;
         setNoLabor(Boolean(ov.noLabor));
@@ -136,6 +138,36 @@ export default function QuotationCorrection({ q }: { q: QuotationRow }) {
           ))}
         </div>
       )}
+
+      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-hair pt-3">
+        {excluded ? (
+          <>
+            <span className="text-xs font-medium text-warn">Uitgesloten — telt nergens mee</span>
+            <button
+              type="button"
+              onClick={() => post({ type: 'exclude', excluded: false })}
+              disabled={busy}
+              className="rounded-md border border-line bg-white px-2 py-0.5 text-xs font-medium text-ink-soft transition hover:text-ink disabled:opacity-40"
+            >
+              {busy ? '…' : 'Terugzetten'}
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              onClick={() => post({ type: 'exclude', reason: 'Klopt niet — uitgesloten via het offertevenster' })}
+              disabled={busy}
+              className="rounded-md border border-line bg-white px-2 py-0.5 text-xs font-medium text-ink-soft transition hover:border-crit hover:text-crit disabled:opacity-40"
+            >
+              {busy ? '…' : 'Uitsluiten'}
+            </button>
+            <span className="text-[11px] text-ink-faint">
+              Klopt deze offerte helemaal niet? Dan telt hij nergens meer mee. Terugzetten kan hier of op Uitzonderingen.
+            </span>
+          </>
+        )}
+      </div>
 
       {error && <p className="mt-2 text-xs text-crit">{error}</p>}
     </div>

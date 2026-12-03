@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { Ban, Pencil, TrendingDown, TrendingUp } from 'lucide-react';
 import type { ExceptionsOverview } from '@/lib/exceptions';
 import { formatEuro, formatPercent, formatProduct } from '@/lib/format';
@@ -159,14 +160,51 @@ export default function UitzonderingenView({ data }: { data: ExceptionsOverview 
                   </p>
                   {e.reason && <p className="mt-0.5 pl-5 text-[12px] text-ink-mute">{e.reason}</p>}
                 </div>
-                <span className="shrink-0 text-[12px] tabular-nums text-ink-faint">
+                <span className="ml-auto shrink-0 text-[12px] tabular-nums text-ink-faint">
                   {e.quotation ? formatEuro(e.quotation.revenueExVat) : '—'}
                 </span>
+                <TerugzettenKnop id={e.id} />
               </li>
             ))}
           </ul>
         )}
       </Panel>
     </div>
+  );
+}
+
+/** Uitsluiting ongedaan maken: de offerte telt daarna weer overal mee. */
+function TerugzettenKnop({ id }: { id: string }) {
+  const [busy, setBusy] = useState(false);
+  const [fout, setFout] = useState(false);
+  async function terug() {
+    setBusy(true);
+    setFout(false);
+    try {
+      const res = await fetch('/api/overrides', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ quotationId: id, type: 'exclude', excluded: false }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) throw new Error();
+      window.location.reload();
+    } catch {
+      setFout(true);
+      setBusy(false);
+    }
+  }
+  return (
+    <button
+      type="button"
+      onClick={terug}
+      disabled={busy}
+      className={cn(
+        'shrink-0 rounded-full border border-line px-3 py-1 text-[12px] font-medium transition hover:text-ink disabled:opacity-40',
+        fout ? 'text-crit' : 'text-ink-soft',
+      )}
+    >
+      {busy ? '…' : fout ? 'Mislukt — opnieuw' : 'Terugzetten'}
+    </button>
   );
 }

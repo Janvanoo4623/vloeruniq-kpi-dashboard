@@ -195,7 +195,7 @@ function Bakje({ uitleg, leeg, items }: { uitleg: string; leeg: string; items: R
             <span className="shrink-0">m²</span>
             <span className="w-[74px] shrink-0 text-right">Prijs/m²</span>
             <span className="w-[74px] shrink-0 text-right">Arbeid</span>
-            <span className="w-[196px] shrink-0" aria-hidden />
+            <span className="w-[240px] shrink-0" aria-hidden />
           </div>
           <ul className="divide-y divide-hair">
             {gepagineerd.visible.map((item) => (
@@ -209,13 +209,28 @@ function Bakje({ uitleg, leeg, items }: { uitleg: string; leeg: string; items: R
   );
 }
 
+/** Offerte volledig uit alle cijfers halen; terugzetten kan op Uitzonderingen. */
+function UitsluitenKnop({ busy, onClick }: { busy: string | null; onClick: () => void }) {
+  return (
+    <Button
+      variant="ghost"
+      disabled={busy != null}
+      title="Uitsluiten: klopt deze offerte niet? Haal hem uit alle cijfers. Terugzetten kan op Uitzonderingen."
+      aria-label="Uitsluiten"
+      onClick={onClick}
+    >
+      {busy === 'excl' ? '…' : <Ban size={13} strokeWidth={2.2} />}
+    </Button>
+  );
+}
+
 function ReviewRow({ item }: { item: ReviewItem }) {
-  const [busy, setBusy] = useState<'loose' | 'ok' | 'undo' | null>(null);
+  const [busy, setBusy] = useState<'loose' | 'ok' | 'undo' | 'excl' | null>(null);
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const afgehandeld = item.resolved || item.reviewed;
 
-  async function post(body: Record<string, unknown>, which: 'loose' | 'ok' | 'undo') {
+  async function post(body: Record<string, unknown>, which: 'loose' | 'ok' | 'undo' | 'excl') {
     setBusy(which);
     setError(null);
     try {
@@ -273,7 +288,7 @@ function ReviewRow({ item }: { item: ReviewItem }) {
           {formatEuro(item.laborAtStake)}
         </span>
 
-        <div className="flex w-[196px] shrink-0 items-center justify-end gap-2">
+        <div className="flex w-[240px] shrink-0 items-center justify-end gap-2">
           {afgehandeld ? (
             <Button
               variant="ghost"
@@ -288,6 +303,7 @@ function ReviewRow({ item }: { item: ReviewItem }) {
             </Button>
           ) : (
             <>
+              <UitsluitenKnop busy={busy} onClick={() => post({ type: 'exclude', reason: 'Klopt niet — uitgesloten via Controleren' }, 'excl')} />
               <Button
                 variant="secondary"
                 disabled={busy != null}

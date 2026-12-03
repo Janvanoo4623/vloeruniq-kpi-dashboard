@@ -4,6 +4,7 @@
 import { NextResponse } from 'next/server';
 import {
   getOverrides,
+  getExclusions,
   setOverrideFields,
   setOverridePrice,
   setOverrideNoLabor,
@@ -18,7 +19,8 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
-  return NextResponse.json({ overrides: await getOverrides() });
+  const [overrides, exclusions] = await Promise.all([getOverrides(), getExclusions()]);
+  return NextResponse.json({ overrides, exclusions: [...exclusions] });
 }
 
 export async function POST(request: Request) {
