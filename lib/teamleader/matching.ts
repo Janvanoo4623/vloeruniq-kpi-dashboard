@@ -203,35 +203,16 @@ type DetailWithLines = {
 } | null;
 
 /**
- * Korting over de VLOER (Jan, 2026-11-20: "In principe is de korting niet over
- * de plinten maar over de vloer"). Vervangt de verdeling over alle regels van
- * 2026-11-18 voor de regels die we opslaan. Bijna alle kortingsregels zijn
- * algemeen ("Regiokorting", "Korting", "Korting >100m2"); een productkorting als
- * "korting plint" kwam in de dump niet voor.
+ * Korting over de HELE offerte (besluit Jasper/Jan, 2026-12-03: "korting over
+ * alle posten"). Vervangt "korting over de vloer" van 2026-11-20: Fermacell,
+ * egaliseren en plinten dragen nu ook hun deel, net als op de offerte zelf.
  *
- * Korting = som van de positieve regels − offertetotaal. Die gaat in zijn geheel
- * van de vloerregels af; overige producten houden hun bedrag. Is er geen vloer,
- * of is de korting groter dan het vloerbedrag (alternatieven, rare offertes),
- * dan naar rato over alles, zoals voorheen. Het offertetotaal en de marge per
- * offerte veranderen niet — alleen hoe de omzet over vloer en plinten verdeeld is.
+ * Factor = offertetotaal ÷ som van alle positieve regels, gelijk voor vloer en
+ * overige producten (zie `discountFactor`). Het offertetotaal verandert niet;
+ * alleen hoe de korting over vloer en overige producten verdeeld is.
  */
 export function discountFactors(detail: DetailWithLines, totalExcl: number): { floor: number; other: number } {
-  let positief = 0;
-  let vloer = 0;
-  for (const g of detail?.grouped_lines ?? []) {
-    for (const item of g.line_items ?? []) {
-      const a = item.total?.tax_exclusive?.amount ?? 0;
-      if (!(a > 0)) continue;
-      positief += a;
-      const d = item.description ?? '';
-      if (!classifyExtra(d, item.quantity ?? 0, a) && isFloorLine(d)) vloer += a;
-    }
-  }
-  if (!(totalExcl > 0) || !(positief > 0)) return { floor: 1, other: 1 };
-  const korting = positief - totalExcl;
-  if (korting <= 0) return { floor: 1, other: 1 };
-  if (vloer > korting) return { floor: (vloer - korting) / vloer, other: 1 };
-  const f = totalExcl / positief;
+  const f = discountFactor(detail, totalExcl);
   return { floor: f, other: f };
 }
 

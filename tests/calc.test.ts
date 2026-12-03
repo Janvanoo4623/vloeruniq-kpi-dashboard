@@ -476,7 +476,7 @@ test('nacalculatie: nooit meer dan er boven de offerte is gefactureerd', () => {
 
 // ── Korting naar rato (2026-11-18) ───────────────────────────────────────
 
-test('korting: negatieve regel gaat van de vloer af, de plint houdt zijn prijs', async () => {
+test('korting: negatieve regel naar rato over vloer en plint', async () => {
   const { parseQuotation } = await import('../lib/teamleader/matching');
   const regel = (description: string, quantity: number, amount: number) => ({
     description,
@@ -509,13 +509,13 @@ test('korting: negatieve regel gaat van de vloer af, de plint houdt zijn prijs',
     { pNumbers: { P700: 30 }, nameMatches: [] } as never,
     { alwaysPerM2: 10, gluedPerM2: 5, selfAdhesivePerM2: 6 },
   );
-  // Jan 2026-11-20: "de korting is niet over de plinten maar over de vloer".
+  // Besluit 2026-12-03: korting naar rato over de hele offerte.
+  const f = 6647.94 / (6090.91 + 1306.12);
   assert.equal(q.lines?.length, 2, 'de kortingsregel is geen product');
-  assert.equal(q.lines?.[0].revenue, Math.round((6090.91 - 749.09) * 100) / 100);
+  assert.equal(q.lines?.[0].revenue, Math.round(6090.91 * f * 100) / 100);
   assert.equal(q.lines?.[0].revenueBeforeDiscount, 6090.91);
-  assert.equal(q.omzetVloer, Math.round((6090.91 - 749.09) * 100) / 100);
-  assert.equal(q.lines?.[1].revenue, 1306.12);
-  assert.equal(q.lines?.[1].revenueBeforeDiscount, undefined);
+  assert.equal(q.lines?.[1].revenue, Math.round(1306.12 * f * 100) / 100);
+  assert.equal(q.lines?.[1].revenueBeforeDiscount, 1306.12);
   // Vloer + plint samen = offertetotaal (op afronding na).
   const som = (q.lines ?? []).reduce((t, l) => t + l.revenue, 0);
   assert.ok(Math.abs(som - 6647.94) < 0.02);
@@ -530,14 +530,14 @@ test('korting: zonder korting of zonder totaal blijven de bedragen gelijk', asyn
   assert.equal(discountFactor(d, 900), 0.9);
 });
 
-test('korting zonder vloer, of groter dan de vloer: naar rato over alles', async () => {
+test('korting: vloer en overige producten krijgen dezelfde factor', async () => {
   const { discountFactors } = await import('../lib/teamleader/matching');
   const r = (description: string, quantity: number, amount: number) => ({ description, quantity, total: { tax_exclusive: { amount } } });
   const alleenPlint = { grouped_lines: [{ line_items: [r('MDF Plint 90x12 | Incl. montage', 60, 1000), r('Korting', 1, -100)] }] };
   assert.deepEqual(discountFactors(alleenPlint, 900), { floor: 0.9, other: 0.9 });
-  const kleineVloer = { grouped_lines: [{ line_items: [r('PVC Stroken P405 | Incl. leggen', 2, 100), r('MDF Plint 90x12 | Incl. montage', 60, 900), r('Korting', 1, -200)] }] };
-  assert.deepEqual(discountFactors(kleineVloer, 800), { floor: 0.8, other: 0.8 });
-  assert.deepEqual(discountFactors(kleineVloer, 1000), { floor: 1, other: 1 });
+  const vloerEnPlint = { grouped_lines: [{ line_items: [r('PVC Stroken P405 | Incl. leggen', 20, 1000), r('MDF Plint 90x12 | Incl. montage', 60, 1000), r('Korting', 1, -200)] }] };
+  assert.deepEqual(discountFactors(vloerEnPlint, 1800), { floor: 0.9, other: 0.9 });
+  assert.deepEqual(discountFactors(vloerEnPlint, 2000), { floor: 1, other: 1 });
 });
 
 test('tapijt per strekkende meter wordt m² (meters × rolbreedte)', async () => {
@@ -699,4 +699,17 @@ test('totaalbedrag gaat naar de vloeren op €0, naar m²', async () => {
   // Vloer heeft al een bedrag → totaalregel blijft erbuiten.
   const a = parse([regel('PVC Visgraat P700', 60, 2000), regel('Totaalbedrag', 1, 1000)]);
   assert.equal(a.omzetVloer, 2000);
+});
+
+// ── Marge leeg bij vloer zonder inkoopprijs (2026-12-03) ─────────────────
+test('vloer-m² zonder inkoopprijs: marge leeg, ook als de plint een prijs heeft', () => {
+  const plint: QuotationLine = { code: 'Plinten', kind: 'extra', unit: 'm1', qty: 40, revenue: 400, m2: 0, margin: null, desc: 'MDF Plint 90x12 | Incl. montage' };
+  const q = offerte({ id: 'onbeprijsd', lines: [regel('ONBEKEND-VLOER', 50, 2500), plint] });
+  const [r] = resolveQuotations([q], invoer({ overrides: { onbeprijsd: { prices: { plinten: 3 }, noLabor: false } } }));
+  assert.equal(r.margin, null);
+  assert.equal(r.marginPct, null);
+  // Zonder vloer-m² telt de plintmarge wel: een losse plintklus.
+  const los = offerte({ id: 'plintklus', totalM2: 0, lines: [plint] });
+  const [p] = resolveQuotations([los], invoer({ overrides: { plintklus: { prices: { plinten: 3 }, noLabor: false } } }));
+  assert.notEqual(p.margin, null);
 });

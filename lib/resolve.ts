@@ -346,6 +346,12 @@ function recompute(
   if (!floorMatch && !extraPriced) {
     return { ...basis, lines: newLines, cost: null, margin: null, marginPct: null, verified: false };
   }
+  if (!floorMatch && basis.totalM2 > 0) {
+    // Wel vloer-m², maar geen enkele vloer met inkoopprijs (besluit 2026-12-03).
+    // Alleen de plintmarge tonen gaf een veel te lage marge (Corniel Guiljam 5%,
+    // Kristel Wormgoor 0%): leeg, tot de vloerprijs er is → Controleren.
+    return { ...basis, lines: newLines, cost: null, margin: null, marginPct: null, verified: false };
+  }
   if (!floorMatch) {
     // Alleen overige producten met een kostprijs, bv. een losse traprenovatie.
     const margin = round2(extraRevenue - extraCost);
