@@ -2,7 +2,7 @@
 
 import { useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
-import { Layers, Megaphone, Percent, Phone, Target, Wallet } from 'lucide-react';
+import { Layers, Megaphone, Percent, Phone, Receipt, Target, Wallet } from 'lucide-react';
 import { formatEuro, formatNumber, formatPercent } from '@/lib/format';
 import { useDashboard } from '@/components/layout/DashboardProvider';
 import EmptyState from '@/components/pages/EmptyState';
@@ -54,6 +54,10 @@ export default function OverzichtPage() {
   const cmp = ref?.revenue;
   const vergelijk = range.compare === 'year' ? 'vs vorig jaar' : 'vs periode ervoor';
   const sample = Math.min(totals.acceptedCount, cmp?.acceptedCount ?? 0);
+  // Gemiddelde orderwaarde: omzet per gewonnen offerte, ex btw (Jan, 2026-12-03).
+  const orderwaarde = (omzet: number, aantal: number) => (aantal > 0 ? omzet / aantal : null);
+  const gemOrder = orderwaarde(totals.acceptedRevenue, totals.acceptedCount);
+  const gemOrderVorige = cmp ? orderwaarde(cmp.acceptedRevenue, cmp.acceptedCount) : null;
 
   const marketingCost = adsDaily.reduce((t, d) => t + d.cost + (d.metaCost ?? 0), 0);
   const prevMarketingCost = ref?.adsCost ? ref.adsCost.google + ref.adsCost.meta : null;
@@ -114,7 +118,7 @@ export default function OverzichtPage() {
       </div>
 
       {/* 3. De gekozen periode */}
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
         <StatTile
           Icon={Wallet}
           label="Omzet geaccepteerd"
@@ -134,6 +138,15 @@ export default function OverzichtPage() {
           bars={wk.map((p) => p.margin)}
         />
         <StatTile
+          Icon={Receipt}
+          label="Gemiddelde orderwaarde"
+          href="/offertes"
+          value={gemOrder == null ? '—' : formatEuro(gemOrder)}
+          delta={<CalmDelta pct={gemOrder != null && gemOrderVorige != null ? deltaPct(gemOrder, gemOrderVorige) : null} label={vergelijk} sample={sample} />}
+          deltaLabel={`per gewonnen offerte · ${vergelijk}`}
+          bars={wk.map((p) => (p.count > 0 ? p.revenue / p.count : 0))}
+        />
+        <StatTile
           Icon={Layers}
           label="Verkochte m²"
           href="/planning"
@@ -142,7 +155,7 @@ export default function OverzichtPage() {
           deltaLabel={vergelijk}
           bars={wk.map((p) => p.m2)}
         />
-        {showMarketing ? (
+        {showMarketing && (
           <StatTile
             Icon={Megaphone}
             label="Marge na marketing"
@@ -158,17 +171,16 @@ export default function OverzichtPage() {
             deltaLabel={`${formatEuro(marketingCost)} aan advertenties`}
             bars={today.trends.marginAfterAds.slice(-12)}
           />
-        ) : (
-          <StatTile
-            Icon={Percent}
-            label="Gewonnen van de beslisten"
-            href="/pijplijn"
-            value={formatPercent(totals.conversionPct)}
-            delta={<CalmDelta pct={deltaPct(totals.conversionPct, cmp?.conversionPct)} label={vergelijk} sample={sample} />}
-            deltaLabel={vergelijk}
-            bars={wk.map((p) => p.count)}
-          />
         )}
+        <StatTile
+          Icon={Percent}
+          label="Gewonnen van de beslisten"
+          href="/pijplijn"
+          value={formatPercent(totals.conversionPct)}
+          delta={<CalmDelta pct={deltaPct(totals.conversionPct, cmp?.conversionPct)} label={vergelijk} sample={sample} />}
+          deltaLabel={vergelijk}
+          bars={wk.map((p) => p.count)}
+        />
       </div>
 
       {/* 4. Het ritme */}
