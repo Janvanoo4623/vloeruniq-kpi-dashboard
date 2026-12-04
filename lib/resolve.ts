@@ -26,7 +26,7 @@ import type { PriceConfig } from './teamleader/price-map';
 import { buildSnapshot } from './teamleader/aggregate';
 import type { AggLine } from './teamleader/quotations';
 import { deriveDateParts } from './teamleader/dates';
-import { isExtraCode } from './extras';
+import { LOOSE_UNDERLAY_CODE, SURCHARGE_CODE, isExtraCode } from './extras';
 import { FLOOR_HEATING_CODE, floorHeatingCost } from './floor-heating';
 import type {
   InvoiceExtraLine,
@@ -288,7 +288,13 @@ function recompute(
   lines.forEach((l, i) => {
     if (l.kind !== 'extra') return;
     const qty = l.qty ?? 0;
-    const cpu = costForExtra(l, config, override) ?? (LABOR_ONLY_CODES.has(l.code) ? 0 : null);
+    const cpu =
+      costForExtra(l, config, override) ??
+      (LABOR_ONLY_CODES.has(l.code) || l.code === SURCHARGE_CODE
+        ? 0
+        : l.code === LOOSE_UNDERLAY_CODE
+          ? costs.selfAdhesivePerM2
+          : null);
     // "Los verkocht — geen legservice" (noLabor) geldt ook voor plinten, trappen
     // enz. (Tiebot: plakplinten alleen geleverd). Behalve als de regel zelf
     // montage noemt ("Incl. montage" bij van der Veen, Sulayman, Goorman), bij
@@ -305,7 +311,8 @@ function recompute(
     const cost = cpu * qty + labor;
     extraCost += cost;
     extraRevenue += l.revenue;
-    extraPriced = true;
+    // Alleen een toeslag zegt niets over de marge van een offerte.
+    if (l.code !== SURCHARGE_CODE) extraPriced = true;
     extraLines.set(i, { ...l, costPerUnit: cpu, laborCost: labor, margin: round2(l.revenue - cost) });
   });
 

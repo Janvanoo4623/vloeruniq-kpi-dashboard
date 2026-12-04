@@ -777,3 +777,18 @@ Gebouwd (sync, `lib/teamleader/matching.ts`; werkt pas na een backfill):
   op de vloer.
 - Bewust niet: "Egaliseren, lijmen en leggen" als losse regel naast "alleen leveren" (Jurian
   Boksebeld, Hazelhoff, €3,4k): hoort bij de vloer, volgt met de categorieën.
+
+## Besluiten 2026-12-03: korting, lege marge en nieuwe categorieën
+
+- **Korting naar rato over álle posten** (`discountFactors` in `matching.ts`). Vervangt "korting over de
+  vloer" van 2026-11-20. Sync-time: werkt na een backfill. Factuurregels volgen dezelfde regel
+  (`invoice-extras.ts`, versie 3); lopen die uiteen, dan lijkt een kortingsverschil nacalculatie.
+- **Marge leeg** bij een offerte met vloer-m² waarvan geen enkele vloer een inkoopprijs heeft (`resolve.ts`).
+- **Nieuwe overige producten** (`lib/extras.ts`): Fermacell, Band en bies, Egaliseren, Schuren, Snijden en
+  kitten, Coating, Vloerverwarming frezen, Cv-ketel, en los verkochte egaline, lijm en primer. Eén kostprijs
+  **inclusief arbeid** (geen eigen tarief in `labor.ts`), leeg tot Jan hem invult.
+- Zonder prijsveld: **Toeslag en bezorgkosten** (kostprijs 0) en **Ondervloer los** (kostprijs = zelfklevende
+  ondervloer uit de kosteninstellingen).
+- Getoetst op 1.477 regels van 464 gewonnen en open offertes (2026-12-04): 43 regels kregen een categorie,
+  allemaal eerder onherkend; geen vloer of bestaand product veranderde. Regels met aantal 1 en een vast
+  bedrag, "Totaalbedrag" en "Egaliseren, lijmen en leggen" blijven bewust onherkend.

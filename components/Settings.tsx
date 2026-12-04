@@ -387,9 +387,9 @@ function ExtraPrices({
   );
 }
 
-const EXTRA_ROWS = EXTRA_PRODUCTS.filter((x) => x.code !== FLOOR_HEATING_CODE).map((x) => ({
+const EXTRA_ROWS = EXTRA_PRODUCTS.filter((x) => x.code !== FLOOR_HEATING_CODE && !x.zonderPrijs).map((x) => ({
   code: x.code,
-  label: UNIT_LABEL[x.unit],
+  label: UNIT_LABEL[x.unit] + (x.inclArbeid ? ', incl. arbeid' : ''),
 }));
 
 function PriceRows({

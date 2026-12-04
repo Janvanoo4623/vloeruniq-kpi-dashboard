@@ -66,7 +66,7 @@ export function formatQty(qty: number, unit: ExtraUnit): string {
 }
 
 /** Alle codes met hun eenheid. De volgorde is de volgorde in Instellingen. */
-export const EXTRA_PRODUCTS: { code: string; unit: ExtraUnit }[] = [
+export const EXTRA_PRODUCTS: { code: string; unit: ExtraUnit; inclArbeid?: boolean; zonderPrijs?: boolean }[] = [
   { code: 'Traprenovatie PVC dichte trap', unit: 'trede' },
   { code: 'Traprenovatie PVC open trap', unit: 'trede' },
   { code: 'Traprenovatie overzettreden', unit: 'trede' },
@@ -85,7 +85,26 @@ export const EXTRA_PRODUCTS: { code: string; unit: ExtraUnit }[] = [
   { code: 'Kurkstuc', unit: 'm2' },
   { code: 'Sleuven dichtzetten', unit: 'm2' },
   { code: 'Vloerverwarming', unit: 'groep' },
+  // Besluit 2026-12-03. Geen eigen arbeidstarief: de kostprijs is hier alles samen.
+  { code: 'Fermacell', unit: 'm2', inclArbeid: true },
+  { code: 'Band en bies', unit: 'm1', inclArbeid: true },
+  { code: 'Egaliseren', unit: 'm2', inclArbeid: true },
+  { code: 'Schuren', unit: 'm2', inclArbeid: true },
+  { code: 'Snijden en kitten', unit: 'm1', inclArbeid: true },
+  { code: 'Coating', unit: 'm2', inclArbeid: true },
+  { code: 'Vloerverwarming frezen', unit: 'stuk', inclArbeid: true },
+  { code: 'Cv-ketel', unit: 'stuk', inclArbeid: true },
+  { code: 'Egaline (los verkocht)', unit: 'stuk' },
+  { code: 'Lijm (los verkocht)', unit: 'stuk' },
+  { code: 'Primer (los verkocht)', unit: 'stuk' },
+  // Geen prijs om in te vullen: toeslag kost niets, losse ondervloer volgt de
+  // ondervloerprijs uit de kosteninstellingen (lib/resolve.ts).
+  { code: 'Ondervloer (los verkocht)', unit: 'm2', zonderPrijs: true },
+  { code: 'Toeslag en bezorgkosten', unit: 'stuk', zonderPrijs: true },
 ];
+
+export const LOOSE_UNDERLAY_CODE = 'Ondervloer (los verkocht)';
+export const SURCHARGE_CODE = 'Toeslag en bezorgkosten';
 
 // De staffelcodes van vloerverwarming ("Vloerverwarming 5 groepen") zijn
 // prijscodes, geen regelcodes, maar horen net zo min op een vloerregel.
@@ -177,6 +196,26 @@ const FLOOR_HEATING_RE = /vloerverwarm/i;
 const GROUPS_RE = /\b(\d{1,2})\s*groepen\b/i;
 const OPTIONAL_RE = /^eventueel/i;
 
+// Werk en materiaal naast de vloer (besluit 2026-12-03), getoetst op alle 1.477
+// regels van gewonnen en open offertes (dump 2026-12-04). Allemaal verankerd aan
+// het BEGIN van de regel: bijna elke vloerregel noemt "egaliseren, lijmen en leggen".
+// Een regel met aantal 1 is een vast bedrag en blijft erbuiten (zie sleuven).
+const FERMACELL_RE = /^(leggen\s+)?fermacell/i;
+const BORDER_RE = /^band\b/i;
+const LEVELING_RE = /^(extra\s+)?(egaliseren|egaline)\b/i;
+const LAYING_RE = /lijmen en leggen/i; // "Egaliseren, lijmen en leggen" is een vloer leggen
+const SANDING_RE = /^schuren\b/i;
+const CUTTING_RE = /^(afkitten|kitten|snijden|pvc vloer snijden en kitten)\b/i;
+const COATING_RE = /^(epoxy|rolcoating)/i;
+const M2_IN_TEXT_RE = /(\d+(?:[.,]\d+)?)\s*m(?:2|²)/i;
+const HEATING_MILLING_RE = /^vloerverwarming frezen/i;
+const BOILER_RE = /^cv[ -]?ketel/i;
+const LOOSE_LEVELING_RE = /^uzin nc ?170/i;
+const LOOSE_GLUE_RE = /^(emmers? lijm|uzin k[es] ?2000)/i;
+const LOOSE_PRIMER_RE = /^uzin pe ?\d/i;
+const LOOSE_UNDERLAY_RE = /^thermo line heat/i;
+const SURCHARGE_RE = /^(\d+% )?toeslag\b|^bezorgkosten/i;
+
 const firstPart = (desc: string) => desc.split('|')[0];
 
 /**
@@ -237,14 +276,35 @@ export function classifyExtra(rawDesc: string, quantity: number, revenue: number
 
   if (CORK_PLASTER_RE.test(desc) && !fixed) return { code: 'Kurkstuc', unit: 'm2' };
 
+  // Het aantal is soms het bedrag incl. btw (1885 bij €1.558): altijd één klus.
+  if (HEATING_MILLING_RE.test(head)) return { code: 'Vloerverwarming frezen', unit: 'stuk', quantity: 1 };
+
   // Vloerverwarming vóór sleuven: "Vloerverwarming 8 groepen (74m2) | … | sleuven 100mm".
-  if (FLOOR_HEATING_RE.test(head) && !SLOTS_RE.test(head) && !OPTIONAL_RE.test(head)) {
+  if (FLOOR_HEATING_RE.test(head) && !SLOTS_RE.test(head) && !OPTIONAL_RE.test(head) && !LEVELING_RE.test(head)) {
     const groepen = desc.match(GROUPS_RE);
     if (groepen) return { code: 'Vloerverwarming', unit: 'groep', quantity: Number(groepen[1]) };
     return null;
   }
 
   if (SLOTS_RE.test(head) && !fixed) return { code: 'Sleuven dichtzetten', unit: 'm2' };
+
+  if (SURCHARGE_RE.test(head)) return { code: SURCHARGE_CODE, unit: 'stuk' };
+  if (BOILER_RE.test(head)) return { code: 'Cv-ketel', unit: 'stuk' };
+  if (LOOSE_LEVELING_RE.test(head)) return { code: 'Egaline (los verkocht)', unit: 'stuk' };
+  if (LOOSE_GLUE_RE.test(head)) return { code: 'Lijm (los verkocht)', unit: 'stuk' };
+  if (LOOSE_PRIMER_RE.test(head)) return { code: 'Primer (los verkocht)', unit: 'stuk' };
+  if (COATING_RE.test(head)) {
+    if (!fixed) return { code: 'Coating', unit: 'm2' };
+    const m2 = desc.match(M2_IN_TEXT_RE); // "Epoxy vloercoating incl. materiaal a 22m2"
+    return m2 ? { code: 'Coating', unit: 'm2', quantity: Number(m2[1].replace(',', '.')) } : null;
+  }
+  if (fixed) return null;
+  if (LOOSE_UNDERLAY_RE.test(head)) return { code: LOOSE_UNDERLAY_CODE, unit: 'm2' };
+  if (FERMACELL_RE.test(head)) return { code: 'Fermacell', unit: 'm2' };
+  if (BORDER_RE.test(head)) return { code: 'Band en bies', unit: 'm1' };
+  if (LEVELING_RE.test(head) && !LAYING_RE.test(head)) return { code: 'Egaliseren', unit: 'm2' };
+  if (SANDING_RE.test(head)) return { code: 'Schuren', unit: 'm2' };
+  if (CUTTING_RE.test(head)) return { code: 'Snijden en kitten', unit: 'm1' };
 
   return null;
 }

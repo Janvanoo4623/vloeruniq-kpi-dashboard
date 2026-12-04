@@ -286,11 +286,30 @@ test('overige producten: classificatie op echte offertetekst', async () => {
   assert.equal(c('Tapijttegels Skyper 6488 | incl. leggen tapijttegels', 125, 3750), 'Tapijt');
   // Geen overig product: vloeren, afwerking, losse trapmaterialen, radiatoren.
   assert.equal(c('Klik PVC Pure met geïntegreerde ondervloer | Incl. leggen klik pvc en afwerken met plakplint'), null);
-  assert.equal(c('Snijden en kitten langs bestaande plint', 77, 382), null);
   assert.equal(c('Hightack plintenkit | Per tube', 5, 23), null);
   assert.equal(c('Trapprofielset 4x130cm RVS | Per 4 stuks', 3.75, 103), null);
   assert.equal(c('PVC Visgraat tbv plateau trap | Incl. 10% snijverlies'), null);
   assert.equal(c('Verwijderen, afdoppen en afvoeren radiatoren', 8, 298), null);
+});
+
+test('overige producten: categorieën van 3 december op echte tekst', async () => {
+  const { classifyExtra } = await import('../lib/extras');
+  const c = (d: string, q = 10, r = 500) => classifyExtra(d, q, r)?.code ?? null;
+  assert.equal(c('Leggen fermacell vloer', 60, 4017), 'Fermacell');
+  assert.equal(c('Band en zwarte bies | incl. montage', 78, 641), 'Band en bies');
+  assert.equal(c('Egaliseren voor leggen fermacell vloer', 60, 620), 'Egaliseren');
+  assert.equal(c('Extra egaliseren voor gladde ondervloer ter behoeve voor vrezen vloerverwarming', 57, 589), 'Egaliseren');
+  assert.equal(c('Schuren Anhydrietvloer', 84, 347), 'Schuren');
+  assert.equal(c('Snijden en kitten langs bestaande plint', 77, 382), 'Snijden en kitten');
+  assert.equal(c('PVC vloer snijden en kitten langs wand | Meters op basis van schatting', 95, 471), 'Snijden en kitten');
+  assert.equal(classifyExtra('Epoxy vloercoating incl. materiaal a 22m2', 1, 826)?.quantity, 22);
+  // Het aantal is hier het bedrag incl. btw: altijd één klus.
+  assert.equal(classifyExtra('Vloerverwarming frezen', 1885, 1558)?.quantity, 1);
+  assert.equal(c('15% toeslag onder de 30m2', 1, 199), 'Toeslag en bezorgkosten');
+  // Vast bedrag zonder aantal, of een vloer leggen: geen prijs per m² mogelijk.
+  assert.equal(c('Extra egaliseren', 1, 331), null);
+  assert.equal(c('Egaliseren, lijmen en leggen', 72, 1729), null);
+  assert.equal(c('PVC Visgraat P620 Smoky | Incl. egaliseren, lijmen en leggen', 50, 2500), null);
 });
 
 const trap = (qty: number, revenue: number): QuotationLine => ({
@@ -442,7 +461,6 @@ test('overige producten: kurkstuc, sleuven en vloerverwarming op echte tekst', a
   // Het aantal is hier het bedrag incl. btw: de groepen komen uit de tekst.
   assert.equal(classifyExtra('Vloerverwarming 9 groepen incl. montage en verdeler', 2645, 2185)?.quantity, 9);
   assert.equal(classifyExtra('Vloerverwarming 8 groepen (74m2) | Incl. montage en open verdeler | sleuven 100mm', 1, 3000)?.code, 'Vloerverwarming');
-  assert.equal(classifyExtra('Vloerverwarming frezen', 1, 1557), null);
   assert.equal(classifyExtra('Eventueel meerprijs vloerverwarming 6 groepen a 100', 1, 100), null);
   assert.equal(classifyExtra('Badkamer voorzien van Kurkstuc | Wanden en plafond', 34.5, 2566)?.code, 'Kurkstuc');
   assert.equal(classifyExtra('Wand uitvlakken met Ardex R1 | Aanbrengen 2 lagen Korqstuc', 13, 1288)?.code, 'Kurkstuc');

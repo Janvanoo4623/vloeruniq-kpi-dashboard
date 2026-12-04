@@ -130,6 +130,8 @@ export function planningJob(input: PlanningInput): PlanningJob {
       // staan al in de tekst, en het aantal is soms het bedrag incl. btw.
       else if (/^vloerverwarming/i.test(extra.code)) overig.push(head(desc));
       else if (/^(kurkstuc|sleuven)/i.test(extra.code)) overig.push(qty > 1 ? `${num(qty)} × ${head(desc)}` : head(desc));
+      // Fermacell en frezen (eigen categorie sinds 2026-12-04) blijven overig werk.
+      else if (OTHER_WORK.test(desc) && (l.amount > 0 || qty > 0)) overig.push(qty > 1 ? `${num(qty)} × ${head(desc)}` : head(desc));
       continue;
     }
     if (isFloorLine(desc)) {

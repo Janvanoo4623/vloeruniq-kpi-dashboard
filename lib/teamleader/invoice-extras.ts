@@ -15,7 +15,7 @@ interface TLInvoiceDetail {
 
 /**
  * De overige producten op één factuur, opgeteld per code, ná korting: een
- * negatieve regel is korting en gaat van de vloer af, net als op de offerte (zie
+ * negatieve regel is korting en gaat naar rato van alles af, net als op de offerte (zie
  * discountFactors in matching.ts).
  */
 export function extrasFromInvoice(detail: TLInvoiceDetail | null): InvoiceExtraLine[] {
@@ -50,9 +50,10 @@ export async function syncInvoiceExtras(invoices: InvoiceRow[], limit = Infinity
   try {
     const store = await db.getInvoiceExtras();
     const todo = invoices
-      // versie 2 (2026-11-20): korting over de vloer + kurkstuc/sleuven/vloerverwarming.
+      // versie 3 (2026-12-04): korting naar rato over alles + de categorieën van 3/12.
+      // Moet gelijk lopen met de offertes, anders lijkt een kortingsverschil nacalculatie.
       // Oudere ingangen worden één keer opnieuw opgehaald.
-      .filter((i) => i.status !== 'draft' && i.totalExcl > 0 && store.invoices[i.id]?.versie !== 2)
+      .filter((i) => i.status !== 'draft' && i.totalExcl > 0 && store.invoices[i.id]?.versie !== 3)
       .sort((a, b) => b.invoiceDate.localeCompare(a.invoiceDate));
     const batch = todo.slice(0, limit);
     if (batch.length === 0) return { fetched: 0, remaining: 0 };
@@ -67,7 +68,7 @@ export async function syncInvoiceExtras(invoices: InvoiceRow[], limit = Infinity
     batch.forEach((inv, i) => {
       const d = details[i];
       if (d === undefined) return;
-      store.invoices[inv.id] = { dealId: inv.dealId, lines: extrasFromInvoice(d), net: true, versie: 2 };
+      store.invoices[inv.id] = { dealId: inv.dealId, lines: extrasFromInvoice(d), net: true, versie: 3 };
     });
     await db.setInvoiceExtras(store);
     return { fetched: batch.length, remaining: todo.length - batch.length };
