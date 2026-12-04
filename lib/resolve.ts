@@ -466,17 +466,22 @@ function addInvoiceExtras(
   const rawById = new Map(raw.map((q) => [q.id, q]));
   const extraPerId = new Map<string, QuotationLine[]>();
   for (const [deal, q] of doel) {
-    const geoffreerd = new Map<string, { qty: number; revenue: number }>();
+    const geoffreerd = new Map<string, { qty: number; revenue: number; bruto: number }>();
     for (const l of q.lines ?? []) {
       if (l.kind !== 'extra') continue;
-      const e = geoffreerd.get(l.code) ?? { qty: 0, revenue: 0 };
+      const e = geoffreerd.get(l.code) ?? { qty: 0, revenue: 0, bruto: 0 };
       e.qty += l.qty ?? 0;
       e.revenue += l.revenue;
+      e.bruto += l.revenueBeforeDiscount ?? l.revenue;
       geoffreerd.set(l.code, e);
     }
     const regels: QuotationLine[] = [];
     for (const f of perDeal[deal]) {
-      const o = geoffreerd.get(f.code) ?? { qty: 0, revenue: 0 };
+      const o = geoffreerd.get(f.code) ?? { qty: 0, revenue: 0, bruto: 0 };
+      // Staat de korting wel op de offerte maar niet op deze (deel)factuur, dan is
+      // het verschil korting en geen extra werk (Marita van Buuren: trap €1.235,54
+      // op de factuur, €1.073 na korting op de offerte; 44 regels, 2026-12-04).
+      if (o.bruto > o.revenue && (Math.abs(f.revenue - o.bruto) < NACALC_MIN || (f.qty <= o.qty && f.revenue < o.bruto))) continue;
       const revenue = round2(f.revenue - o.revenue);
       if (revenue < NACALC_MIN) continue;
       regels.push({

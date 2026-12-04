@@ -477,6 +477,19 @@ test('nacalculatie: minder gefactureerd dan geoffreerd voegt niets toe', () => {
   assert.equal(q.revenueExVat, 700);
 });
 
+test('nacalculatie: korting die alleen op de offerte staat is geen extra werk', () => {
+  // Marita van Buuren: plint 300 op de offerte, 270 na korting; de deelfactuur noemt 300 zonder korting.
+  const plint: QuotationLine = { code: 'Plinten', kind: 'extra', unit: 'm1', qty: 20, revenue: 270, revenueBeforeDiscount: 300, m2: 0, margin: null };
+  const draai = (qty: number, revenue: number) =>
+    resolveQuotations(
+      [offerte({ id: 'a', dealId: 'd1', lines: [regel('P100', 10, 360), plint], omzetVloer: 360, totalM2: 10, revenueExVat: 630 })],
+      invoer({ invoicedPerDeal: { d1: 1000 }, invoiceExtras: { d1: [{ code: 'Plinten', unit: 'm1', qty, revenue }] } }),
+    )[0];
+  assert.equal(draai(20, 300).revenueExVat, 630);
+  // Echt meer meters blijft nacalculatie.
+  assert.equal(draai(30, 450).revenueExVat, 810);
+});
+
 test('nacalculatie: nooit meer dan er boven de offerte is gefactureerd', () => {
   const [q] = resolveQuotations(
     [offerte({ id: 'a', dealId: 'd1', lines: [regel('P100', 10, 400)], omzetVloer: 400, totalM2: 10, revenueExVat: 1000 })],
