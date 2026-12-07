@@ -53,10 +53,17 @@ export async function POST(request: Request) {
 
   const job = planningJob({ naam: body.naam, plaats: body.plaats ?? '', lines });
   const target = planningTarget(body.datumUitvoering);
+  const tel = body.telefoon?.trim() ?? '';
   return NextResponse.json({
     ok: true,
     target,
-    rows: sheetRows(job, body.telefoon?.trim() ?? '', target.layout),
+    rows: sheetRows(job, tel, target.layout),
+    // Voor als de maandtab ontbreekt en de klus in "2027" of "Geen datum" belandt (andere kolommen).
+    rowsByLayout: {
+      maand: sheetRows(job, tel, 'maand'),
+      oud: sheetRows(job, tel, 'oud'),
+      geenDatum: sheetRows(job, tel, 'geenDatum'),
+    },
     overigWerk: job.overigWerk,
     floors: job.floors.length,
   });

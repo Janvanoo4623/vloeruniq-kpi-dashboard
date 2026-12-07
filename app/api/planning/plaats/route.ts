@@ -3,11 +3,11 @@
 //   1. POST /api/planning        → target (tab, blok) + rows (cellen)
 //   2. n8n leest de hele Sheet (spreadsheets.get, includeGridData, A1:M400 per tab)
 //   3. POST /api/planning/plaats → actie + requests; n8n stuurt requests naar :batchUpdate
-// actie: nieuw | verplaatst | al goed | niet gevonden | tab ontbreekt.
+// actie: nieuw | verplaatst | dag aangepast | al goed | niet gevonden | tab ontbreekt.
 // mode "nieuw" bij quotation.accepted, "wijziging" bij deal.updated (dan nooit aanmaken).
 // Zuiver rekenen, geen database; zelfde sleutel als /api/planning.
 import { NextResponse } from 'next/server';
-import { placeJob, type GridCell, type SheetTarget, type TabGrid } from '@/lib/planning-sheet';
+import { placeJob, type GridCell, type SheetLayout, type SheetTarget, type TabGrid } from '@/lib/planning-sheet';
 import { authorized } from '@/lib/planning-token';
 
 export const runtime = 'nodejs';
@@ -22,6 +22,8 @@ interface Body {
   spreadsheet?: SheetsResponse;
   target?: SheetTarget;
   rows?: Record<string, string | number>[];
+  /** Uit /api/planning; nodig als de klus in een tab met een andere indeling belandt. */
+  rowsByLayout?: Partial<Record<SheetLayout, Record<string, string | number>[]>>;
   quotationId?: string;
   dealId?: string;
   offerteNaam?: string;
@@ -55,6 +57,7 @@ export async function POST(request: Request) {
     tabs,
     target: body.target,
     rows: body.rows,
+    rowsByLayout: body.rowsByLayout,
     quotationId: body.quotationId,
     dealId: body.dealId,
     offerteNaam: body.offerteNaam ?? '',

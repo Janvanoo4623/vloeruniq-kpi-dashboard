@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { isFloorLine, laborRuleOf } from '../lib/teamleader/matching';
-import { planningJob, planningTarget, sheetRows, linesFromQuotation, placeRows, placeJob, findJob, layoutForTab, tabKey, type GridCell, type TabGrid } from '../lib/planning-sheet';
+import { planningJob, planningTarget, sheetRows, linesFromQuotation, placeRows, placeJob, findJob, layoutForTab, tabKey, weekVan, type GridCell, type SheetTarget, type TabGrid } from '../lib/planning-sheet';
 
 const regel = (description: string, quantity: number, amount: number) => ({ description, quantity, amount });
 
@@ -72,14 +72,36 @@ test('planning: vloer zonder legservice gaat naar K, niet naar J (telt niet mee 
   assert.deepEqual(job.floors, [{ m2: null, k: '50', vloer: 'Klik PVC P440 Natural Oak' }]);
 });
 
-test('planning: plaats in de Sheet volgt de datum uitvoering', () => {
-  assert.deepEqual(planningTarget('2026-12-07'), { tab: "Dec '26", tabKey: 'dec26', block: 'Overig', layout: 'maand' });
-  assert.deepEqual(planningTarget('2026-09-01'), { tab: "Sept '26", tabKey: 'sept26', block: 'Overig', layout: 'maand' });
-  assert.deepEqual(planningTarget('2027-03-01'), { tab: '2027', tabKey: '2027', block: 'Overig', layout: 'oud' });
-  assert.deepEqual(planningTarget(''), { tab: 'Geen datum', tabKey: 'geendatum', block: null, layout: 'geenDatum' });
-  assert.deepEqual(planningTarget(null), { tab: 'Geen datum', tabKey: 'geendatum', block: null, layout: 'geenDatum' });
+test('planning: plaats in de Sheet volgt de datum uitvoering (maandtab van de week, weekblok, dagkolom)', () => {
+  const dec = planningTarget('2026-12-08'); // dinsdag week 50
+  assert.equal(dec.tab, "Dec '26");
+  assert.equal(dec.block, 'Overig');
+  assert.equal(dec.layout, 'maand');
+  assert.equal(dec.week, 50);
+  assert.equal(dec.dag, 'B');
+  assert.equal(dec.datum, '2026-12-08');
+  assert.deepEqual(dec.alternatieven?.map((a) => a.tab), ['Geen datum']);
+  // Week 49 begint op 30 november maar staat bij Jan in december (de maand van de donderdag).
+  assert.equal(planningTarget('2026-11-30').tab, "Dec '26");
+  assert.equal(planningTarget('2026-09-28').tab, "Okt '26");
+  assert.equal(planningTarget('2026-12-12').dag, null); // zaterdag: wel de week, geen dagkolom
+  // 2027: eerst de maandtab, anders de tab "2027" (oude indeling, onder Overig).
+  const jan27 = planningTarget('2027-01-05');
+  assert.equal(jan27.tab, "Jan '27");
+  assert.equal(jan27.week, 1);
+  assert.deepEqual(jan27.alternatieven?.map((a) => [a.tab, a.layout, a.block]), [['2027', 'oud', 'Overig'], ['Geen datum', 'geenDatum', null]]);
+  assert.deepEqual(planningTarget(''), { tab: 'Geen datum', tabKey: 'geendatum', block: null, layout: 'geenDatum', datum: null });
+  assert.equal(planningTarget(null).tab, 'Geen datum');
   // De echte tab heet "Okt' 26" (apostrof verkeerd): de sleutel vindt hem toch.
   assert.equal(tabKey("Okt' 26"), planningTarget('2026-10-05').tabKey);
+});
+
+test('planning: ISO-week en maand van de donderdag', () => {
+  assert.deepEqual(weekVan('2026-11-30'), { jaar: 2026, maand: 12, week: 49, dagIndex: 0 });
+  assert.deepEqual(weekVan('2026-12-31'), { jaar: 2026, maand: 12, week: 53, dagIndex: 3 });
+  assert.deepEqual(weekVan('2027-01-04'), { jaar: 2027, maand: 1, week: 1, dagIndex: 0 });
+  assert.deepEqual(weekVan('2027-01-01'), { jaar: 2026, maand: 12, week: 53, dagIndex: 4 });
+  assert.equal(weekVan('geen datum'), null);
 });
 
 // Een maandtab in het klein: kop, week, Overig met één klus, totaal.
@@ -97,7 +119,8 @@ const grid = (sumTot: number) => {
   g[8] = [{}, {}, {}, {}, {}, {}, {}, {}, {}, { userEnteredValue: { formulaValue: `=SUM(J3:J${sumTot})` } }];
   return g;
 };
-const doel = planningTarget('2026-11-20');
+// Zonder week: het Overig-blok (zoals een klus waarvan de week nog geen blok heeft).
+const doel: SheetTarget = { tab: "Nov '26", tabKey: 'nov26', block: 'Overig', layout: 'maand' };
 const rijen: Record<string, string | number>[] = [{ G: 'Nieuw', J: 50, L: 'P420' }, { J: 20, L: 'P420' }];
 
 test('planning: nieuwe klus komt onder de laatste klus in Overig, als ingevoegde rijen', () => {
@@ -211,8 +234,11 @@ test('planning: datum naar december → nieuwe rijen in Dec onder Overig, oude r
   assert.match(naam.updateCells.rows[0].values[0].note, /rijen:2/);
 });
 
-test('planning: zelfde maand → niets; Jans eigen klus (geen notitie) → niets; geen datum → naar "Geen datum"', () => {
-  const zelfde = placeJob({ tabs: tabs(), target: planningTarget('2026-11-30'), rows: zonnebelt, quotationId: 'q1', offerteNaam: 'x', mode: 'wijziging' });
+test('planning: zelfde datum → niets, ook als de planner de rij verschoof; Jans eigen klus → niets', () => {
+  const ts = tabs();
+  ts[0].grid[5][6] = { ...t('Zonnebelt'), note: 'Automatisch uit Teamleader (n8n): Offerte 1151\nteamleader:q1\ndeal:d1\nrijen:2\ndatum:2026-12-08' };
+  // De klus staat (met de hand) in november, Teamleader zegt nog steeds 8 december: blijven staan.
+  const zelfde = placeJob({ tabs: ts, target: planningTarget('2026-12-08'), rows: zonnebelt, quotationId: 'q1', offerteNaam: 'x', mode: 'wijziging' });
   assert.equal(zelfde.actie, 'al goed');
   assert.deepEqual(zelfde.requests, []);
   const handwerk = placeJob({ tabs: tabs(), target: planningTarget('2026-12-07'), rows: zonnebelt, quotationId: 'jan-typte-dit', offerteNaam: 'x', mode: 'wijziging' });
@@ -222,11 +248,139 @@ test('planning: zelfde maand → niets; Jans eigen klus (geen notitie) → niets
   assert.deepEqual(geen.requests, []);
 });
 
+// ── Weekblokken en dagkolommen (besluit 2026-12-07) ──────────────────────
+
+/** Dec '26 zoals bij Jan: Week 49, Afspraken, Week 50 met een klus van n8n, Week 51 op de klusrij zelf, Overig, totaal. */
+const decTab = (note = 'Automatisch uit Teamleader (n8n): Offerte 1151\nteamleader:q1\ndeal:d1\nrijen:1\ndatum:2026-12-08'): TabGrid => {
+  const g: GridCell[][] = [];
+  g[0] = [t(''), t('Di'), t('Wo'), t('Do'), t('Vrij'), t('Opmerkingen'), t('Naam')];
+  g[1] = [t('Week 49')];
+  g[2] = [{}, {}, {}, {}, {}, {}, t('Karayilan'), {}, {}, { formattedValue: '44', userEnteredValue: { numberValue: 44 } }];
+  g[3] = [t('Afspraken')];
+  g[4] = [t('Week 50')];
+  g[5] = [{}, t('Starten'), {}, {}, {}, t('let op trap'), { ...t('Zonnebelt'), note }, {}, {}, { formattedValue: '44', userEnteredValue: { numberValue: 44 } }];
+  g[6] = [{}, {}, {}, {}, {}, {}, t('Brown')];
+  g[7] = [t('Afspraken')];
+  g[8] = [t('Week 51'), {}, {}, {}, {}, {}, t('Lotte')];
+  g[9] = [{}, {}, {}, {}, {}, {}, t('Evcimen')];
+  g[10] = [t('Afspraken')];
+  g[11] = [t('Overig')];
+  g[12] = [];
+  g[13] = [{}, {}, {}, {}, {}, {}, {}, {}, {}, { userEnteredValue: { formulaValue: '=SUM(J2:J13)' } }];
+  return { sheetId: 12, title: "Dec '26", grid: g };
+};
+const cel = (reqs: unknown[], kolom: string, rij?: number) =>
+  reqs.find((q: any) => q.updateCells?.start.columnIndex === kolom.charCodeAt(0) - 65 && (rij == null || q.updateCells.start.rowIndex === rij)) as any;
+
+test('planning: nieuwe klus komt onder zijn week, met "Starten" in de dagkolom en de datum in de notitie', () => {
+  const r = placeJob({ tabs: [decTab()], target: planningTarget('2026-12-17'), rows: [{ G: 'Nieuw', J: 50 }], quotationId: 'q9', offerteNaam: 'Offerte 9', mode: 'nieuw' });
+  assert.equal(r.actie, 'nieuw');
+  assert.equal(r.blok, 'Week 51');
+  assert.equal(r.rij, 11); // onder Evcimen (rij 10), vóór Afspraken
+  assert.equal(cel(r.requests, 'D').updateCells.rows[0].values[0].userEnteredValue.stringValue, 'Starten'); // donderdag
+  assert.match(cel(r.requests, 'G').updateCells.rows[0].values[0].note, /datum:2026-12-17/);
+  assert.deepEqual(r.waarschuwingen, []);
+});
+
+test('planning: week zonder eigen blok → het blok ervoor (week 52 onder Week 51, zoals Jan doet)', () => {
+  const r = placeJob({ tabs: [decTab()], target: planningTarget('2026-12-21'), rows: [{ G: 'Nieuw' }], quotationId: 'q9', offerteNaam: 'x', mode: 'nieuw' });
+  assert.equal(r.blok, 'Week 51');
+  assert.deepEqual(r.waarschuwingen, []);
+  // Twee weken of meer verder: wel een melding.
+  const ver = placeJob({ tabs: [decTab()], target: planningTarget('2026-12-29'), rows: [{ G: 'Nieuw' }], quotationId: 'q9', offerteNaam: 'x', mode: 'nieuw' });
+  assert.equal(ver.blok, 'Week 51');
+  assert.equal(ver.waarschuwingen.length, 1);
+});
+
+test('planning: week zonder eigen kop staat bij Jan ná de Afspraken van de week ervoor (Nov: week 47 onder Week 46)', () => {
+  const g: GridCell[][] = [];
+  g[0] = [t('')];
+  g[1] = [t('Week 46')];
+  g[2] = [{}, {}, {}, {}, {}, {}, t('Bos')];
+  g[3] = [t('Afspraken'), t('kijken')];
+  g[4] = [];
+  g[5] = [{}, {}, {}, {}, {}, {}, t('Jansen Eupe')];
+  g[6] = [{}, {}, {}, {}, {}, {}, t('Donker')];
+  g[7] = [t('Afspraken')];
+  g[8] = [t('Week 48')];
+  g[9] = [{}, {}, {}, {}, {}, {}, { ...t('Zwerink'), note: 'teamleader:q1\nrijen:1\ndatum:2026-11-24' }];
+  g[10] = [t('Afspraken')];
+  const nov: TabGrid = { sheetId: 11, title: "Nov '26", grid: g };
+  const w46 = placeJob({ tabs: [nov], target: planningTarget('2026-11-11'), rows: [{ G: 'A' }], quotationId: 'q9', offerteNaam: 'x', mode: 'nieuw' });
+  assert.equal(w46.rij, 4); // onder Bos, vóór de eerste Afspraken
+  const w47 = placeJob({ tabs: [nov], target: planningTarget('2026-11-18'), rows: [{ G: 'A' }], quotationId: 'q9', offerteNaam: 'x', mode: 'nieuw' });
+  assert.equal(w47.rij, 8); // onder Donker, vóór de tweede Afspraken
+  assert.equal(w47.blok, 'Week 46');
+  // Zwerink van week 48 naar week 47: verhuist naar het week-47-deel, herkomst "Week 48".
+  const terug = placeJob({ tabs: [nov], target: planningTarget('2026-11-19'), rows: [{ G: 'Zwerink' }], quotationId: 'q1', offerteNaam: 'x', mode: 'wijziging' });
+  assert.equal(terug.actie, 'verplaatst');
+  assert.equal(terug.rij, 8);
+  assert.match(cel(terug.requests, 'G').updateCells.rows[0].values[0].note, /Verplaatst van Nov '26, Week 48/);
+});
+
+test('planning: andere dag in dezelfde week → alleen "Starten" verhuist en de notitie krijgt de nieuwe datum', () => {
+  const r = placeJob({ tabs: [decTab()], target: planningTarget('2026-12-10'), rows: zonnebelt, quotationId: 'q1', offerteNaam: 'x', mode: 'wijziging' });
+  assert.equal(r.actie, 'dag aangepast');
+  assert.equal(r.rij, 6);
+  assert.deepEqual(cel(r.requests, 'B', 5).updateCells.rows[0].values[0], {}); // dinsdag leeg
+  assert.equal(cel(r.requests, 'D', 5).updateCells.rows[0].values[0].userEnteredValue.stringValue, 'Starten');
+  assert.match(cel(r.requests, 'G', 5).updateCells.rows[0].values[0].note, /\ndatum:2026-12-10$/);
+  assert.equal(r.requests.some((q: any) => q.insertDimension || q.deleteDimension), false);
+  // Heeft de planner de dag al ingevuld, dan blijft die staan.
+  const tab = decTab();
+  tab.grid[5][1] = t('Starten Gleddis en Endri');
+  const r2 = placeJob({ tabs: [tab], target: planningTarget('2026-12-10'), rows: zonnebelt, quotationId: 'q1', offerteNaam: 'x', mode: 'wijziging' });
+  assert.equal(cel(r2.requests, 'B', 5), undefined);
+});
+
+test('planning: andere week in dezelfde tab → verhuizen; het verwijderen houdt rekening met de ingevoegde rijen', () => {
+  // Naar week 51 (onder de oude plek): eerst invoegen op rij 11, dan rij 6 weg; de klus eindigt op rij 10.
+  const later = placeJob({ tabs: [decTab()], target: planningTarget('2026-12-16'), rows: zonnebelt, quotationId: 'q1', offerteNaam: 'x', mode: 'wijziging' });
+  assert.equal(later.actie, 'verplaatst');
+  assert.equal(later.blok, 'Week 51');
+  assert.equal((later.requests[0] as any).insertDimension.range.startIndex, 10);
+  assert.deepEqual((later.requests.at(-1) as any).deleteDimension.range, { sheetId: 12, dimension: 'ROWS', startIndex: 5, endIndex: 6 });
+  assert.equal(later.rij, 10);
+  assert.equal(cel(later.requests, 'F').updateCells.rows[0].values[0].userEnteredValue.stringValue, 'let op trap');
+  assert.match(cel(later.requests, 'G').updateCells.rows[0].values[0].note, /Verplaatst van Dec '26, Week 50/);
+  // Naar week 49 (boven de oude plek): 2 rijen ingevoegd op rij 4, dus de oude klus staat dan op rij 8.
+  const eerder = placeJob({ tabs: [decTab()], target: planningTarget('2026-12-01'), rows: zonnebelt, quotationId: 'q1', offerteNaam: 'x', mode: 'wijziging' });
+  assert.equal((eerder.requests[0] as any).insertDimension.range.startIndex, 3);
+  assert.deepEqual((eerder.requests.at(-1) as any).deleteDimension.range, { sheetId: 12, dimension: 'ROWS', startIndex: 7, endIndex: 8 });
+  assert.equal(eerder.rij, 4);
+  assert.equal(cel(eerder.requests, 'B').updateCells.rows[0].values[0].userEnteredValue.stringValue, 'Starten');
+});
+
+test('planning: oude notitie zonder datum → de eerstvolgende wijziging zet hem goed', () => {
+  const tab = decTab('Automatisch uit Teamleader (n8n): Offerte 1151\nteamleader:q1\nrijen:1');
+  const r = placeJob({ tabs: [tab], target: planningTarget('2026-12-08'), rows: zonnebelt, quotationId: 'q1', offerteNaam: 'x', mode: 'wijziging' });
+  assert.equal(r.actie, 'dag aangepast');
+  assert.match(cel(r.requests, 'G', 5).updateCells.rows[0].values[0].note, /rijen:1\ndatum:2026-12-08$/);
+});
+
+test('planning: 2027 zonder maandtab → tab "2027" met de rijen van de oude indeling, en een melding', () => {
+  const t2027: TabGrid = { sheetId: 30, title: '2027', grid: [[t('Planning')], [t('Overig')], []] };
+  const r = placeJob({
+    tabs: [decTab(), t2027],
+    target: planningTarget('2027-02-03'),
+    rows: [{ G: 'Nieuw', J: 50 }],
+    rowsByLayout: { oud: [{ D: 'Nieuw', G: 50 }] },
+    quotationId: 'q9',
+    offerteNaam: 'x',
+    mode: 'nieuw',
+  });
+  assert.equal(r.tab, '2027');
+  assert.equal(cel(r.requests, 'D').updateCells.rows[0].values[0].userEnteredValue.stringValue, 'Nieuw');
+  assert.equal(cel(r.requests, 'A'), undefined); // kolom A is daar vrije tekst, geen dag
+  assert.match(r.waarschuwingen.join(' '), /Tab "Feb '27" bestaat niet/);
+});
+
 test('planning: kolomindeling volgt de tabnaam', () => {
   assert.equal(layoutForTab("Okt' 26"), 'maand');
   assert.equal(layoutForTab("Jun '26"), 'oud');
   assert.equal(layoutForTab('2027'), 'oud');
   assert.equal(layoutForTab('Geen datum'), 'geenDatum');
+  assert.equal(layoutForTab("Jan '27"), 'maand');
 });
 
 // ── Vloerherkenning (gedeeld met de sync) ───────────────────────────────

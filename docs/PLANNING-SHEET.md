@@ -247,6 +247,34 @@ Nog te doen vóór livegang:
    naar Jans account (instructie hieronder); workflownaam zonder "(TEST)".
 Bewust niet in versie 1: vervallen klussen, overig werk in F.
 
+## Weekblok en dagkolom (besluit Jasper 2026-12-07)
+
+Vervangt "Overig van de maand" en "zelfde maand → niets" hierboven. Code: `planningTarget`, `kiesBlok`,
+`plek`, `placeJob` in `lib/planning-sheet.ts`; tests in `tests/planning-sheet.test.ts`.
+
+- **Tab = maand van de donderdag** van de week (ISO). Zo doet Jan het: week 49 (ma 30 nov) staat in
+  `Dec '26`, week 40 (ma 28 sep) in `Okt '26`. Tab ontbreekt → jaartab (`2027`, oude indeling, onder
+  Overig) → `Geen datum`, met een let-op-mail.
+- **Blok = "Week <n>"** in kolom A. Geen eigen kop (Jan slaat weken over: Nov 47, Dec 52) → de kop met
+  het hoogste nummer t/m die week, en dan **ná** de Afspraken daarvan, tot de volgende weekkop (in Nov
+  staat week 47 op rij 35–49, na de Afspraken van week 46). Mail alleen als het gat ≥ 2 weken is. Geen
+  enkele passende kop → Overig, met mail. "Week 51" staat soms op de eerste klusrij zelf; telt als kop.
+- **Dagkolom:** `Starten` in A–E (ma–vr) van de eerste rij, alleen in maandtabs. Weekend: geen dag.
+- **Notitie** heeft nu `datum:<YYYY-MM-DD|geen>`. **Alleen een andere datum verplaatst.** `deal.updated`
+  komt bij elke dealwijziging; zonder deze regel zou n8n handmatig geschoven rijen terugzetten.
+  - zelfde plek (geen label tussen oude rij en nieuwe plek): alleen `Starten` naar de nieuwe dag; de oude
+    dagcel wordt alleen leeggemaakt als er nog precies `Starten` staat, een gevulde nieuwe dagcel nooit
+    overschreven. Actie `dag aangepast`.
+  - andere plek (ook binnen dezelfde tab): verhuizen zoals voorheen (Opmerkingen mee, A–E niet). Binnen
+    één tab schuift het verwijderen mee met de ingevoegde rijen.
+  - oude notitie zonder `datum:` → wordt bij de eerstvolgende wijziging bijgewerkt of verplaatst.
+- `/api/planning` geeft ook `rowsByLayout` (maand/oud/geenDatum); n8n geeft dat door aan `/plaats`,
+  zodat een klus in een tab met een andere indeling de goede kolommen krijgt.
+- Gesimuleerd op de export van 19/11: elke datum landt waar Jan hem zelf zou zetten.
+
+Nog open: datum gewist of deal verloren (nu: datum gewist → `Geen datum`; verloren → niets), "Alleen
+leveren" in K of J.
+
 ## Google-koppeling — eigen OAuth-client (en later de instructie voor Jan)
 
 **Waarom geen standaard Google-login van n8n Cloud.** Die werkt alleen in de Google Sheets-node, en
