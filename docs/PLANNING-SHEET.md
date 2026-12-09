@@ -280,8 +280,9 @@ Vervangt "Overig van de maand" en "zelfde maand → niets" hierboven. Code: `pla
 - Altijd een mail "Let op" met wat er stond (naam, plaats, m², vloer, opmerkingen) en waar; terugzetten
   via Bestand → Versiegeschiedenis.
 - n8n: de switch laat `deal.lost` door, en "Geaccepteerde offerte" kiest modus `verloren` bij
-  `deal.lost` of bij een `deal.updated` waarvan de deal de status `lost` heeft. De webhook
-  `deal.lost` moet nog geregistreerd worden (hulpworkflow `ZgUne5XdnrQr6HiR` tijdelijk aan).
+  `deal.lost` of bij een `deal.updated` waarvan de deal de status `lost` heeft. Webhook
+  `deal.lost` geregistreerd op 2026-12-09 (hulpworkflow `ZgUne5XdnrQr6HiR` kort aan, daarna weer uit);
+  Teamleader stuurt nu deal.won, deal.updated en deal.lost naar n8n.
 - Volgorde bij livegang: eerst het dashboard deployen, dán n8n. Een oud endpoint maakt van een onbekende
   modus `nieuw` en zou de verloren klus juist aanmaken.
 
