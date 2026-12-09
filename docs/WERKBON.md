@@ -16,6 +16,16 @@ en onderaan twee invulvelden voor de ploeg: "Gemeten m2's" en "Entreemat afmetin
 - `POST /api/werkbon` (Bearer, zelfde sleutel als de planning): `{klant, quotation|lines, datumUitvoering,
   offerteNaam}` → `{werkbon, html}`. Roept Teamleader nooit zelf aan; n8n stuurt de gegevens mee.
 
+## Afdrukken vanuit het dashboard (2026-12-09)
+
+- Planning → "Komende drie weken": printericoon per klus → `/werkbon/<offerte-id>` (sessie, opent het
+  printvenster). Zelfde bon via `werkbonHtml`.
+- Gegevens zonder Teamleader-aanroep: de offerte (naam, postcode, plaats), de deal (Datum uitvoering) en
+  `app_settings.werkbon` — per geaccepteerde offerte álle regels (ook €0 en tekst), adres (line_1) en
+  telefoon (mobiel, anders het eerste). De sync vult dit voor zijn 90 dagen en voegt samen; de backfill vult
+  alles. Adres en telefoon komen uit de klant die `deals.list` al meestuurt (geen extra aanroepen).
+- Land staat vast op "Nederland" (de offerterij bewaart geen land).
+
 ## Open (gevraagd aan Jan)
 
 - Waar moet de werkbon komen (map in Google Drive, mail aan Jan, iets anders) en wanneer (zodra de
