@@ -16,6 +16,7 @@ import type {
   TLContact,
   TLDealDetail,
   TLDealSummary,
+  TLTelephone,
 } from './tl-types';
 
 function addressFields(a: TLAddress | null | undefined) {
@@ -23,8 +24,12 @@ function addressFields(a: TLAddress | null | undefined) {
     city: a?.city?.trim() || '',
     postalCode: a?.postal_code?.trim() || '',
     country: a?.country?.trim() || '',
+    street: a?.line_1?.trim() || '',
   };
 }
+
+const telefoon = (tels: TLTelephone[] | undefined): string =>
+  ((tels ?? []).find((t) => t.type === 'mobile') ?? (tels ?? [])[0])?.number?.trim() || '';
 
 /**
  * Build dealId -> customer info (name + address), across won/open/lost deals.
@@ -53,10 +58,10 @@ export async function buildCustomerLookup(): Promise<Record<string, CustomerInfo
       const byId: Record<string, CustomerInfo> = {};
       for (const c of resp.included?.contact ?? []) {
         const full = [c.first_name?.trim(), c.last_name?.trim()].filter(Boolean).join(' ');
-        byId[c.id] = { name: full || 'Onbekend', ...addressFields(c.primary_address) };
+        byId[c.id] = { name: full || 'Onbekend', ...addressFields(c.primary_address), phone: telefoon(c.telephones) };
       }
       for (const c of resp.included?.company ?? []) {
-        byId[c.id] = { name: c.name || 'Onbekend', ...addressFields(c.primary_address) };
+        byId[c.id] = { name: c.name || 'Onbekend', ...addressFields(c.primary_address), phone: telefoon(c.telephones) };
       }
 
       for (const deal of data) {

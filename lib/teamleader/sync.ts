@@ -18,7 +18,7 @@ export async function runSync(): Promise<{ snapshot: Snapshot; pushed: number }>
 
   const [priceRows, costRows] = await Promise.all([db.getPriceRows(), db.getCostRows()]);
   const customerLookup = await buildCustomerLookup();
-  const { rows: quotations, productLines } = await fetchQuotations(
+  const { rows: quotations, productLines, werkbon } = await fetchQuotations(
     cutoff,
     customerLookup,
     priceRows,
@@ -49,6 +49,8 @@ export async function runSync(): Promise<{ snapshot: Snapshot; pushed: number }>
   // Persist raw rows (accumulate history for date ranges / trends).
   await db.upsertQuotations(quotations);
   await db.upsertDeals(runTimeRows);
+  // Werkbon-gegevens; een fout hier mag de sync niet laten klappen.
+  await db.mergeWerkbonStore(werkbon).catch((e) => console.error('[sync] werkbon niet opgeslagen', e));
 
   // Build the snapshot for the window, excluding excluded quotation IDs.
   const exclusions = await db.getExclusions();

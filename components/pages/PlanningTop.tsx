@@ -1,6 +1,6 @@
 'use client';
 
-import { CalendarCheck, CalendarX2, Clock3, Hammer, Inbox, Layers, Ruler } from 'lucide-react';
+import { CalendarCheck, CalendarX2, Clock3, Hammer, Inbox, Layers, Printer, Ruler } from 'lucide-react';
 import type { Job, PlanningData } from '@/lib/planning';
 import { formatEuro, formatNumber } from '@/lib/format';
 import { useDashboard } from '@/components/layout/DashboardProvider';
@@ -149,13 +149,13 @@ function Agenda({ jobs, onOpen, laden }: { jobs: Job[]; onOpen: (id: string) => 
           {jobs.slice(0, 8).map((j) => {
             const d = datumKort(j.date);
             return (
-              <li key={j.dealId}>
+              <li key={j.dealId} className="-mx-2 flex items-center gap-1">
                 <button
                   type="button"
                   disabled={!j.quotationId}
                   onClick={() => j.quotationId && onOpen(j.quotationId)}
                   className={cn(
-                    '-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-2xl px-2 py-2 text-left transition',
+                    'flex min-w-0 flex-1 items-center gap-3 rounded-2xl px-2 py-2 text-left transition',
                     j.quotationId && 'hover:bg-sunk',
                     laden === j.quotationId && 'opacity-60',
                   )}
@@ -175,6 +175,18 @@ function Agenda({ jobs, onOpen, laden }: { jobs: Job[]; onOpen: (id: string) => 
                     <span className="block text-[11px] tabular-nums text-ink-faint">{j.revenue ? formatEuro(j.revenue) : ''}</span>
                   </span>
                 </button>
+                {j.quotationId && (
+                  <a
+                    href={`/werkbon/${j.quotationId}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    title="Werkbon afdrukken"
+                    aria-label={`Werkbon ${j.customer} afdrukken`}
+                    className="shrink-0 rounded-full p-2 text-ink-faint transition hover:bg-sunk hover:text-ink"
+                  >
+                    <Printer size={16} strokeWidth={1.9} />
+                  </a>
+                )}
               </li>
             );
           })}

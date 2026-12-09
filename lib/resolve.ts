@@ -405,7 +405,26 @@ function recompute(
  * datum gecachet: 843 offertes delen een paar honderd unieke datums, en zonder
  * cache zou elke render de hele prijslijst honderden keren opnieuw sorteren.
  */
+/**
+ * Zelfde offertes + zelfde invoer (dezelfde objecten) = zelfde uitkomst. Binnen één
+ * paginalading halen layout en pagina allebei getAllQuotations() en getResolveInput()
+ * op; die zijn met React cache() per request hetzelfde object, dus de tweede keer
+ * rekenen (± 250 ms) valt weg. Een WeakMap houdt niets vast na de request.
+ * Behandel de uitkomst als alleen-lezen.
+ */
+const memo = new WeakMap<QuotationRow[], WeakMap<ResolveInput, QuotationRow[]>>();
+
 export function resolveQuotations(rows: QuotationRow[], input: ResolveInput): QuotationRow[] {
+  const perInput = memo.get(rows);
+  const hit = perInput?.get(input);
+  if (hit) return hit;
+  const out = resolveQuotationsUncached(rows, input);
+  if (perInput) perInput.set(input, out);
+  else memo.set(rows, new WeakMap([[input, out]]));
+  return out;
+}
+
+function resolveQuotationsUncached(rows: QuotationRow[], input: ResolveInput): QuotationRow[] {
   const { prices, costs, overrides } = input;
   const configCache = new Map<string, PriceConfig>();
   const costCache = new Map<string, ReturnType<typeof costsForDate>>();

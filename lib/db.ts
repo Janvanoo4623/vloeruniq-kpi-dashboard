@@ -666,9 +666,10 @@ async function readAllUncached(table: string): Promise<Row[]> {
  * blijven in de database staan (historie wissen is niet terug te draaien) maar
  * horen in geen enkele aggregatie thuis — zie markDeletedAtSource.
  */
-export async function getAllQuotations(): Promise<QuotationRow[]> {
-  return (await readAll('quotations')).map(rowToQuotation).filter((q) => !q.deletedAtSource);
-}
+/** Per request één keer (React cache): layout en pagina krijgen hetzelfde array, zie resolveQuotations. */
+export const getAllQuotations = cache(async (): Promise<QuotationRow[]> =>
+  (await readAll('quotations')).map(rowToQuotation).filter((q) => !q.deletedAtSource),
+);
 
 /** Inclusief de bij de bron verwijderde offertes — voor beheer/inzicht. */
 export async function getAllQuotationsIncludingDeleted(): Promise<QuotationRow[]> {
@@ -792,7 +793,9 @@ export { num as _num, numOrNull as _numOrNull };
  * `resolveQuotations()` verwacht. Elke pagina die offertes toont haalt dit op,
  * zodat een prijswijziging overal tegelijk doorwerkt. Zie lib/resolve.ts.
  */
-export async function getResolveInput(): Promise<import('./resolve').ResolveInput> {
+export const getResolveInput = cache(getResolveInputUncached);
+
+async function getResolveInputUncached(): Promise<import('./resolve').ResolveInput> {
   const [prices, costs, overrides, facturen, deals] = await Promise.all([
     getPriceRows(),
     getCostRows(),
@@ -875,6 +878,26 @@ export function invoiceExtrasPerDeal(
   const out: Record<string, import('./types').InvoiceExtraLine[]> = {};
   for (const [deal, codes] of perDeal) out[deal] = [...codes.values()];
   return out;
+}
+
+// ── Werkbon: alle offerteregels + adres en telefoon (lib/werkbon.ts) ────
+/**
+ * In app_settings, net als de factuurregels: geen migratie nodig. Alleen
+ * geaccepteerde offertes. De sync ziet 90 dagen terug en voegt samen met wat er
+ * al ligt; de backfill vult alles.
+ */
+const WERKBON_KEY = 'werkbon';
+
+export async function getWerkbonStore(): Promise<import('./werkbon').WerkbonStore> {
+  const v = await getAppSetting<import('./werkbon').WerkbonStore>(WERKBON_KEY, { offertes: {} });
+  return v?.offertes ? v : { offertes: {} };
+}
+
+export async function mergeWerkbonStore(nieuw: import('./werkbon').WerkbonStore['offertes']): Promise<number> {
+  if (Object.keys(nieuw).length === 0) return 0;
+  const huidig = await getWerkbonStore();
+  await setAppSetting(WERKBON_KEY, { offertes: { ...huidig.offertes, ...nieuw } });
+  return Object.keys(nieuw).length;
 }
 
 // ── Handmatig openstaand bedrag per factuur ─────────────────────────────

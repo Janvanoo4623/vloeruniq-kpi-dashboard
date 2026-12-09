@@ -1,5 +1,6 @@
 // Fetch + parse quotations (accepted / open / refused) within the lookback window.
 // Mirrors fetchRevenue + fetchAllQuotations + parseQuotation from the script.
+import { werkbonLinesFromDetail, type WerkbonEntry, type WerkbonStore } from '../werkbon';
 import { apiCall, mapLimit } from './client';
 import { dateOnly } from './dates';
 import { parseQuotation } from './matching';
@@ -73,7 +74,7 @@ export async function fetchQuotations(
   customerLookup: Record<string, CustomerInfo>,
   priceRows: PriceRow[],
   costRows: CostRow[],
-): Promise<{ rows: QuotationRow[]; productLines: AggLine[] }> {
+): Promise<{ rows: QuotationRow[]; productLines: AggLine[]; werkbon: WerkbonStore['offertes'] }> {
   // 'expired' hoort erbij. Zolang die status niet werd opgehaald, viel een
   // verlopen offerte uit alle drie de andere en bleef hij bij ons voor altijd
   // op 'open' staan — spookomzet in de pijplijn. Net als accepted/refused
@@ -94,7 +95,15 @@ export async function fetchQuotations(
       const priceConfig = priceConfigForDate(priceRows, date);
       const costs = costsForDate(costRows, date, COST_FALLBACK);
 
-      return parseQuotation(q, detail, customerLookup, priceConfig, costs);
+      const row = parseQuotation(q, detail, customerLookup, priceConfig, costs);
+      // Voor de werkbon: álle regels (ook €0 en tekst), adres en telefoon — alleen
+      // bij geaccepteerde offertes, want alleen die worden uitgevoerd.
+      const klant = q.deal?.id ? customerLookup[q.deal.id] : undefined;
+      const wb: WerkbonEntry | null =
+        q.status === 'accepted' && detail
+          ? { dealId: q.deal?.id ?? '', adres: klant?.street ?? '', telefoon: klant?.phone ?? '', lines: werkbonLinesFromDetail(detail) }
+          : null;
+      return row ? { row, wb } : null;
     } catch {
       // Mirror the script: skip quotations whose detail fetch fails.
       return null;
@@ -103,13 +112,16 @@ export async function fetchQuotations(
 
   const rows: QuotationRow[] = [];
   const productLines: AggLine[] = [];
-  for (const row of results) {
-    if (!row) continue;
+  const werkbon: WerkbonStore['offertes'] = {};
+  for (const r of results) {
+    if (!r) continue;
+    const { row, wb } = r;
+    if (wb) werkbon[row.id] = wb;
     rows.push(row);
     for (const l of row.lines ?? []) {
       productLines.push({ ...l, status: row.status, quotationId: row.id });
     }
   }
 
-  return { rows, productLines };
+  return { rows, productLines, werkbon };
 }

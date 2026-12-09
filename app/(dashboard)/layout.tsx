@@ -30,6 +30,12 @@ export const dynamic = 'force-dynamic';
  * Alle zware berekeningen blijven server-side; de client krijgt alleen resultaat.
  */
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
+  const today = new Date().toISOString().split('T')[0];
+  // Een halfjaar plus vier weken advertentiekosten, voor de trendlijn van "marge na marketing".
+  // Meteen starten: dit is de traagste vraag (± 0,4 s) en hing eerst achter alle andere.
+  const adsSinds = new Date(Date.parse(today) - (26 * 7 + 28) * 86400000).toISOString().slice(0, 10);
+  const adsBelofte = getAdsRows(adsSinds, today);
+  adsBelofte.catch(() => {}); // de fout komt bij de await hieronder; zo geen 'unhandled rejection' als iets anders eerst faalt
   const [meta, invoices, quotations, prices, exclusions, resolveInput, deals, adjustments, pl, startMonth, goals] =
     await Promise.all([
       getMeta(),
@@ -45,7 +51,6 @@ export default async function DashboardLayout({ children }: { children: React.Re
       getAppSetting<Goals>('goals', EMPTY_GOALS).catch(() => EMPTY_GOALS),
     ]);
 
-  const today = new Date().toISOString().split('T')[0];
   // Marges worden bij het lezen berekend uit de prijslijst en de kosten die op
   // de offertedatum golden, plus de handmatige correcties — zie lib/resolve.ts.
   const resolvedQuotations = resolveQuotations(quotations, resolveInput);
@@ -71,9 +76,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const payments = computePaymentStats(invoices, today);
   const pricedCodes = prices.map((p) => p.code.toLowerCase());
   // Wat van de kalender afhangt, niet van de periodekiezer — zie lib/today.ts.
-  // Een halfjaar plus vier weken advertentiekosten, voor de trendlijn van "marge na marketing".
-  const adsSinds = new Date(Date.parse(today) - (26 * 7 + 28) * 86400000).toISOString().slice(0, 10);
-  const adsVoorTrend = (await getAdsRows(adsSinds, today)) ?? [];
+  const adsVoorTrend = (await adsBelofte) ?? [];
   const today_ = {
     trends: computeTileTrends(resolvedQuotations, exclusions, adsVoorTrend, today),
     bars: computeOverviewBars(resolvedQuotations, exclusions, today),

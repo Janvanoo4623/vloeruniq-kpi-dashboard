@@ -357,6 +357,10 @@ export interface CustomerInfo {
   city: string;
   postalCode: string;
   country: string;
+  /** Straat + huisnummer (primary_address.line_1), voor de werkbon. */
+  street?: string;
+  /** Mobiel, anders het eerste nummer; voor de werkbon. */
+  phone?: string;
 }
 
 /** The single computed object the dashboard reads. */

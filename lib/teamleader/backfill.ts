@@ -48,7 +48,7 @@ async function runBackfill(cutoff: string): Promise<{
   const [priceRows, costRows] = await Promise.all([db.getPriceRows(), db.getCostRows()]);
   const customerLookup = await buildCustomerLookup();
 
-  const { rows: quotations } = await fetchQuotations(cutoff, customerLookup, priceRows, costRows);
+  const { rows: quotations, werkbon } = await fetchQuotations(cutoff, customerLookup, priceRows, costRows);
   // Backfill: no write-back (don't push doorlooptijd for all historical deals).
   const { rows: runTimeRows } = await fetchRunTime(cutoff, {}, false);
   const invoices = await fetchInvoices(cutoff);
@@ -56,6 +56,7 @@ async function runBackfill(cutoff: string): Promise<{
   await db.upsertQuotations(quotations);
   await db.upsertDeals(runTimeRows);
   await db.upsertInvoices(invoices);
+  console.log(`[backfill] werkbon-gegevens: ${await db.mergeWerkbonStore(werkbon)} offertes`);
   // Alle factuurregels die we nog niet hebben, voor de nacalculatie.
   const regels = await syncInvoiceExtras(invoices);
   console.log(`[backfill] factuurregels opgehaald: ${regels.fetched}`);

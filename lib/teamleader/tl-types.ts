@@ -48,8 +48,14 @@ export interface TLAddress {
   country?: string | null;
 }
 
+export interface TLTelephone {
+  type?: string;
+  number?: string;
+}
+
 export interface TLContact {
   id: string;
+  telephones?: TLTelephone[];
   first_name?: string;
   last_name?: string;
   primary_address?: TLAddress | null;
@@ -57,6 +63,7 @@ export interface TLContact {
 
 export interface TLCompany {
   id: string;
+  telephones?: TLTelephone[];
   name?: string;
   primary_address?: TLAddress | null;
 }

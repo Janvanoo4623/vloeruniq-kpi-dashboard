@@ -8,7 +8,7 @@
 //
 // Zuiver: geen Teamleader, geen database. n8n haalt de gegevens op met zijn
 // eigen token (zie app/api/werkbon/route.ts).
-import { weekVan } from './planning-sheet';
+import { linesFromQuotation, weekVan } from './planning-sheet';
 
 export interface WerkbonKlant {
   naam: string;
@@ -25,6 +25,27 @@ export interface WerkbonLineInput {
   quantity: number;
   /** Regelbedrag ex btw; negatief = korting, telt niet als werk. */
   amount: number;
+}
+
+/**
+ * Wat de sync per geaccepteerde offerte bewaart (app_settings.werkbon), zodat het
+ * dashboard een werkbon kan maken zonder Teamleader aan te roepen. Álle regels,
+ * ook die van €0 en losse tekst ("Plakplint schuifpui"): de gewone offerterij
+ * bewaart alleen vloeren en overige producten.
+ */
+export interface WerkbonEntry {
+  dealId: string;
+  adres: string;
+  telefoon: string;
+  lines: WerkbonLineInput[];
+}
+export interface WerkbonStore {
+  offertes: Record<string, WerkbonEntry>;
+}
+export const EMPTY_WERKBON_STORE: WerkbonStore = { offertes: {} };
+
+export function werkbonLinesFromDetail(detail: Parameters<typeof linesFromQuotation>[0]): WerkbonLineInput[] {
+  return linesFromQuotation(detail).filter((l) => l.description.trim() !== '');
 }
 
 export interface Werkbon {
