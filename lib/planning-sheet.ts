@@ -581,7 +581,7 @@ export function findJob(tabs: TabGrid[], quotationId: string, dealId?: string): 
   return null;
 }
 
-export type JobActie = 'nieuw' | 'verplaatst' | 'dag aangepast' | 'al goed' | 'niet gevonden' | 'tab ontbreekt';
+export type JobActie = 'nieuw' | 'verplaatst' | 'dag aangepast' | 'verwijderd' | 'al goed' | 'niet gevonden' | 'tab ontbreekt';
 
 export interface JobResult {
   actie: JobActie;
@@ -610,6 +610,9 @@ const datumUitNotitie = (note: string): string | undefined => /(?:^|\n)datum:(\S
  *   weg. A–E gaan bewust niet mee: die dagen kloppen niet meer (besluit 2026-11-19).
  * - Nergens gevonden → bij akkoord (`nieuw`) aanmaken, bij een gewijzigde deal
  *   (`wijziging`) niets: dan is het een klus die Jan zelf typte.
+ * - Deal verloren (`verloren`, besluit Jasper 2026-12-09) → de rijen van n8n
+ *   gaan eruit, met een mail waarin staat wat er stond en waar. Een klus die
+ *   Jan zelf typte heeft geen notitie en blijft dus altijd staan.
  */
 export function placeJob(args: {
   tabs: TabGrid[];
@@ -620,10 +623,11 @@ export function placeJob(args: {
   quotationId: string;
   dealId?: string;
   offerteNaam: string;
-  mode: 'nieuw' | 'wijziging';
+  mode: 'nieuw' | 'wijziging' | 'verloren';
 }): JobResult {
   const { tabs, quotationId, dealId, offerteNaam, mode } = args;
   const gevonden = findJob(tabs, quotationId, dealId);
+  if (mode === 'verloren') return verwijderen(gevonden);
   const nieuweDatum = args.target.datum || 'geen';
 
   if (gevonden && datumUitNotitie(gevonden.note) === nieuweDatum) {
@@ -725,6 +729,31 @@ export function placeJob(args: {
     ...(gevonden ? { van: gevonden.tab.title } : {}),
     requests,
     waarschuwingen: [...waarschuwingen, ...ins.waarschuwingen],
+  };
+}
+
+/** Deal verloren: de rijen van de klus weg, en in de mail wat er stond. */
+function verwijderen(gevonden: FoundJob | null): JobResult {
+  if (!gevonden) return { actie: 'niet gevonden', requests: [], waarschuwingen: [] };
+  const { tab, start, count } = gevonden;
+  const c = SHEET_COLUMNS[layoutForTab(tab.title)];
+  const blok = blokVanRij(tab.grid, start);
+  const blokNaam = blok != null ? cellText(tab.grid[blok]?.[0]).split('|')[0].trim() : '';
+  const rijen = tab.grid
+    .slice(start, start + count)
+    .map((row) => [c.naam, c.plaats, c.m2, c.vloer, c.opm].map((l) => cellText(row?.[col(l)])).filter(Boolean).join(' · '))
+    .filter(Boolean);
+  return {
+    actie: 'verwijderd',
+    tab: tab.title,
+    rij: start + 1,
+    ...(blokNaam ? { blok: blokNaam } : {}),
+    requests: [
+      { deleteDimension: { range: { sheetId: tab.sheetId, dimension: 'ROWS', startIndex: start, endIndex: start + count } } },
+    ],
+    waarschuwingen: [
+      `Deal verloren: klus weggehaald uit "${tab.title}"${blokNaam ? `, ${blokNaam}` : ''}, rij ${start + 1}. Er stond: ${rijen.join(' / ')}. Terugzetten kan via Bestand → Versiegeschiedenis.`,
+    ],
   };
 }
 

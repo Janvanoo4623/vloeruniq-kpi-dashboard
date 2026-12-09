@@ -393,3 +393,19 @@ test('vloer: "Click PVC" zonder P-nummer is een vloer; "Zelf leggen" en "Exclusi
   // Ongewijzigd: gewoon "incl. leggen" blijft mét legservice.
   assert.equal(laborRuleOf('Klik PVC P440 | Incl. leggen'), 'included');
 });
+
+test('planning: deal verloren → rijen van n8n weg, met een mail wat er stond; niet gevonden → niets', () => {
+  const tab = decTab();
+  const start = tab.grid.findIndex((row) => (row ?? []).some((c) => c?.note?.includes('teamleader:q1')));
+  const r = placeJob({ tabs: [tab], target: planningTarget(null), rows: [], dealId: 'd1', quotationId: 'q-andere', offerteNaam: 'x', mode: 'verloren' });
+  assert.equal(r.actie, 'verwijderd');
+  assert.equal(r.rij, start + 1);
+  assert.deepEqual(r.requests, [
+    { deleteDimension: { range: { sheetId: tab.sheetId, dimension: 'ROWS', startIndex: start, endIndex: start + 1 } } },
+  ]);
+  assert.match(r.waarschuwingen[0], /Deal verloren/);
+  assert.match(r.waarschuwingen[0], /Week 50/);
+  const niets = placeJob({ tabs: [decTab()], target: planningTarget(null), rows: [], quotationId: 'q9', dealId: 'd9', offerteNaam: 'x', mode: 'verloren' });
+  assert.equal(niets.actie, 'niet gevonden');
+  assert.equal(niets.requests.length, 0);
+});

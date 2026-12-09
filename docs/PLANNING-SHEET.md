@@ -272,8 +272,20 @@ Vervangt "Overig van de maand" en "zelfde maand → niets" hierboven. Code: `pla
   zodat een klus in een tab met een andere indeling de goede kolommen krijgt.
 - Gesimuleerd op de export van 19/11: elke datum landt waar Jan hem zelf zou zetten.
 
-Nog open: datum gewist of deal verloren (nu: datum gewist → `Geen datum`; verloren → niets), "Alleen
-leveren" in K of J.
+## Deal verloren (besluit Jasper 2026-12-09, bevestiging Jan gevraagd)
+
+- Een verloren deal haalt de klus uit de planning: `mode: 'verloren'` in `/api/planning/plaats` →
+  `deleteDimension` op de rijen die n8n schreef (gevonden op `teamleader:` of `deal:` in de notitie).
+  Een klus die Jan zelf typte heeft geen notitie en blijft altijd staan.
+- Altijd een mail "Let op" met wat er stond (naam, plaats, m², vloer, opmerkingen) en waar; terugzetten
+  via Bestand → Versiegeschiedenis.
+- n8n: de switch laat `deal.lost` door, en "Geaccepteerde offerte" kiest modus `verloren` bij
+  `deal.lost` of bij een `deal.updated` waarvan de deal de status `lost` heeft. De webhook
+  `deal.lost` moet nog geregistreerd worden (hulpworkflow `ZgUne5XdnrQr6HiR` tijdelijk aan).
+- Volgorde bij livegang: eerst het dashboard deployen, dán n8n. Een oud endpoint maakt van een onbekende
+  modus `nieuw` en zou de verloren klus juist aanmaken.
+
+Nog open: "Alleen leveren" in K of J (gevraagd aan Jan).
 
 ## Google-koppeling — eigen OAuth-client (en later de instructie voor Jan)
 

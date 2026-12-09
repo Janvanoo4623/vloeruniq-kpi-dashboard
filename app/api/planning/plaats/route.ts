@@ -4,7 +4,7 @@
 //   2. n8n leest de hele Sheet (spreadsheets.get, includeGridData, A1:M400 per tab)
 //   3. POST /api/planning/plaats → actie + requests; n8n stuurt requests naar :batchUpdate
 // actie: nieuw | verplaatst | dag aangepast | al goed | niet gevonden | tab ontbreekt.
-// mode "nieuw" bij quotation.accepted, "wijziging" bij deal.updated (dan nooit aanmaken).
+// mode "nieuw" bij deal.won, "wijziging" bij deal.updated (dan nooit aanmaken), "verloren" bij een verloren deal (rijen weg).
 // Zuiver rekenen, geen database; zelfde sleutel als /api/planning.
 import { NextResponse } from 'next/server';
 import { placeJob, type GridCell, type SheetLayout, type SheetTarget, type TabGrid } from '@/lib/planning-sheet';
@@ -27,7 +27,7 @@ interface Body {
   quotationId?: string;
   dealId?: string;
   offerteNaam?: string;
-  mode?: 'nieuw' | 'wijziging';
+  mode?: 'nieuw' | 'wijziging' | 'verloren';
 }
 
 export async function POST(request: Request) {
@@ -61,7 +61,7 @@ export async function POST(request: Request) {
     quotationId: body.quotationId,
     dealId: body.dealId,
     offerteNaam: body.offerteNaam ?? '',
-    mode: body.mode === 'wijziging' ? 'wijziging' : 'nieuw',
+    mode: body.mode === 'wijziging' || body.mode === 'verloren' ? body.mode : 'nieuw',
   });
   return NextResponse.json({ ok: true, ...result });
 }

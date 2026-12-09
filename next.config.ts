@@ -1,7 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // De pagina Wijzigingen leest docs/changelog/*.md tijdens het renderen.
+  outputFileTracingIncludes: {
+    '/wijzigingen': ['./docs/changelog/**/*.md'],
+  },
 };
 
 export default nextConfig;

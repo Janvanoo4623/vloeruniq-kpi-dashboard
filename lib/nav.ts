@@ -20,6 +20,7 @@ import {
   Scale,
   Wallet,
   ShoppingBag,
+  History,
 } from 'lucide-react';
 
 export interface NavItem {
@@ -166,6 +167,13 @@ export const NAV: NavGroup[] = [
         subtitle: 'Inkoopprijzen, kosten per m² en uitsluitingen',
         Icon: Settings,
       },
+      {
+        href: '/wijzigingen',
+        label: 'Wijzigingen',
+        title: 'Wijzigingen',
+        subtitle: 'Wat er per versie aan het dashboard en de koppelingen veranderd is, en wat het met de cijfers deed',
+        Icon: History,
+      },
     ],
   },
 ];
@@ -264,8 +272,11 @@ export const SIDEBAR: SidebarGroup[] = [
 export const SETTINGS_SECTION: NavSection = {
   label: 'Instellingen',
   Icon: Settings,
-  routes: [{ href: '/instellingen', label: 'Instellingen' }],
-  subtitle: 'Inkoopprijzen, kosten per m² en uitsluitingen',
+  routes: [
+    { href: '/instellingen', label: 'Instellingen' },
+    { href: '/wijzigingen', label: 'Wijzigingen' },
+  ],
+  subtitle: 'Prijzen en kosten, en wat er aan het dashboard veranderd is',
 };
 
 const ALL_SECTIONS: NavSection[] = [...SIDEBAR.flatMap((g) => g.items), SETTINGS_SECTION];
