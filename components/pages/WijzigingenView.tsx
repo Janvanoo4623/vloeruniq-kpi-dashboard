@@ -1,6 +1,7 @@
 'use client';
 
-import { Fragment, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { markeerGezien } from '@/components/layout/VersionLink';
 import { ChevronDown, History, Layers, Sparkles, Wrench } from 'lucide-react';
 import type { ChangelogCard, ChangelogVersion } from '@/lib/changelog';
 import { SOORT_VOLGORDE } from '@/lib/changelog';
@@ -24,6 +25,26 @@ function Inline({ text }: { text: string }) {
           <strong key={i} className="font-semibold text-ink">{p.slice(2, -2)}</strong>
         ) : p.startsWith('`') && p.endsWith('`') ? (
           <code key={i} className="rounded bg-[#f1eee8] px-1 py-px text-[0.92em]">{p.slice(1, -1)}</code>
+        ) : (
+          <Fragment key={i}>{p}</Fragment>
+        ),
+      )}
+    </>
+  );
+}
+
+const REPO = 'https://github.com/Janvanoo4623/vloeruniq-kpi-dashboard/commit/';
+
+/** "b00320b, 9902fd0; 15 prijzen …" → de hashes als link naar de code, de rest als tekst. */
+function CommitLinks({ text }: { text: string }) {
+  const parts = text.split(/\b([0-9a-f]{7})\b/);
+  return (
+    <>
+      {parts.map((p, i) =>
+        i % 2 === 1 ? (
+          <a key={i} href={REPO + p} target="_blank" rel="noreferrer" className="font-mono underline decoration-line underline-offset-2 hover:text-ink">
+            {p}
+          </a>
         ) : (
           <Fragment key={i}>{p}</Fragment>
         ),
@@ -99,7 +120,7 @@ function Kaart({ k }: { k: ChangelogCard }) {
             <p className="text-[12px] leading-relaxed text-ink-faint">
               {k.velden.Gecontroleerd && <>Gecontroleerd: {k.velden.Gecontroleerd}</>}
               {k.velden.Gecontroleerd && commit && ' · '}
-              {commit && <>Commit {commit}</>}
+              {commit && <>Commit <CommitLinks text={commit} /></>}
             </p>
           )}
         </div>
@@ -124,6 +145,7 @@ function Versie({ v, children }: { v: ChangelogVersion; children: ReactNode }) {
 
 export default function WijzigingenView({ versies }: { versies: ChangelogVersion[] }) {
   const [soort, setSoort] = useState<string | null>(null);
+  useEffect(() => markeerGezien(), []);
 
   const kaartenTotaal = versies.reduce((n, v) => n + v.kaarten.length, 0);
   const soorten = useMemo(() => {

@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { X } from 'lucide-react';
 import { SETTINGS_SECTION, SIDEBAR, isRouteActive, type NavSection } from '@/lib/nav';
 import { cn } from '@/components/ui';
+import VersionLink from './VersionLink';
 
 /**
  * Vaste linkernavigatie. Het actieve item licht op als witte kaart met schaduw —
@@ -94,6 +95,7 @@ function SidebarInhoud({
         ))}
         <div className="mt-auto border-t border-hair pt-3">
           <SectionLink section={SETTINGS_SECTION} pathname={pathname} badges={badges} onNavigate={onNavigate} />
+          <VersionLink onNavigate={onNavigate} />
         </div>
       </nav>
     </>

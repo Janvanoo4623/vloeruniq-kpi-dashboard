@@ -17,7 +17,7 @@ Datum:          2026-11-21
 Wijziging:      één zin
 Onderdeel:      pagina('s) of koppeling (Marge, Instellingen, n8n …)
 Soort:          Rekenregel | Nieuw | Verbetering | Fix | Koppeling | Data
-Commit:         abc1234
+Commit:         abc1234 (korte hash; vul hem in zodra de commit er is)
 Effect:         cijfers vóór → na (marge geaccepteerd, aantal offertes zonder marge …), of "geen"
 Gecontroleerd:  hoe (tests, diff over alle offertes, live nagerekend, screenshot)
 ```
