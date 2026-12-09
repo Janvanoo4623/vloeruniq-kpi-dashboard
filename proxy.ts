@@ -16,6 +16,7 @@ export async function proxy(request: NextRequest) {
     pathname.startsWith('/api/sync') ||
     pathname === '/api/planning' || // n8n, self-protected with the planning key
     pathname === '/api/planning/plaats' ||
+    pathname === '/api/werkbon' || // n8n, zelfde sleutel als de planning
     pathname === '/api/samenvatting' // n8n weekmail, zelfde sleutel als de planning
   ) {
     return NextResponse.next();
