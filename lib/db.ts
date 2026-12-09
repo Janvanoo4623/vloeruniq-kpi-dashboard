@@ -3,6 +3,7 @@
 import { cache } from 'react';
 import { supabase } from './supabase';
 import { deriveDateParts } from './teamleader/dates';
+import { creditedInvoiceIds } from './credit';
 import type { PriceRow, CostRow } from './pricing';
 import { parseAdsBudgets, type AdsBudgets, type AdsDailyRow, type AdsPlatform } from './ads';
 import type {
@@ -812,7 +813,10 @@ export async function getResolveInput(): Promise<import('./resolve').ResolveInpu
   }
   const dealWonAt: Record<string, string> = {};
   if (!deals.error) for (const r of deals.data) if (r.date_accepted) dealWonAt[r.id as string] = r.date_accepted as string;
-  const invoiceExtras = invoiceExtrasPerDeal(await getInvoiceExtras().catch(() => EMPTY_INVOICE_EXTRAS));
+  const gecrediteerd = facturen.error
+    ? new Set<string>()
+    : creditedInvoiceIds(facturen.data.map((r) => ({ id: r.id as string, dealId: (r.deal_id as string) ?? '', totalExcl: num(r.total_excl), invoiceDate: (r.invoice_date as string) ?? '' })));
+  const invoiceExtras = invoiceExtrasPerDeal(await getInvoiceExtras().catch(() => EMPTY_INVOICE_EXTRAS), gecrediteerd);
   return { prices, costs, overrides, invoicedPerDeal: facturen.error ? undefined : invoicedPerDeal, dealWonAt, invoiceExtras };
 }
 
@@ -848,11 +852,17 @@ export async function setInvoiceExtras(store: InvoiceExtrasStore): Promise<void>
   await setAppSetting(INVOICE_EXTRAS_KEY, store);
 }
 
-/** Optellen per deal en per code, zoals lib/resolve.ts het nodig heeft. */
-export function invoiceExtrasPerDeal(store: InvoiceExtrasStore): Record<string, import('./types').InvoiceExtraLine[]> {
+/**
+ * Optellen per deal en per code, zoals lib/resolve.ts het nodig heeft. Een
+ * gecrediteerde factuur telt niet mee: die nacalculatie is teruggedraaid.
+ */
+export function invoiceExtrasPerDeal(
+  store: InvoiceExtrasStore,
+  gecrediteerd: Set<string> = new Set(),
+): Record<string, import('./types').InvoiceExtraLine[]> {
   const perDeal = new Map<string, Map<string, import('./types').InvoiceExtraLine>>();
-  for (const inv of Object.values(store.invoices)) {
-    if (!inv.dealId || inv.lines.length === 0) continue;
+  for (const [id, inv] of Object.entries(store.invoices)) {
+    if (!inv.dealId || inv.lines.length === 0 || gecrediteerd.has(id)) continue;
     const codes = perDeal.get(inv.dealId) ?? new Map();
     for (const l of inv.lines) {
       const e = codes.get(l.code) ?? { code: l.code, unit: l.unit, qty: 0, revenue: 0 };

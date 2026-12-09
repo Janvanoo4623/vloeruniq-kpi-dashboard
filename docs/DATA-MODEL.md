@@ -547,6 +547,14 @@ dan er op de geaccepteerde offerte stond, komt er als regel (`source: 'factuur'`
 omzet. Stond het al met bedrag op de offerte, dan is het verschil nul en telt niets dubbel.
 Minder gefactureerd (aanbetaling, restantfactuur zonder regels) voegt niets toe.
 
+**Gecrediteerde facturen tellen niet mee (2026-12-09, `lib/credit.ts`).** Een factuur die met een
+creditnota volledig is teruggedraaid, levert geen nacalculatie meer. Teamleader zegt niet welke factuur
+een creditnota crediteert; koppeling: zelfde deal, zelfde bedrag (op €1), de laatste factuur van vóór de
+creditnota. Een gedeeltelijke creditnota of een zonder deal koppelt nergens aan. Gemeten 9/12: 17 van de
+29 creditnota's koppelen; 7 geaccepteerde offertes anders, omzet geaccepteerd €2.075.456 → €2.070.471,
+marge €660.397 → €659.261 (Van Duijn −€2.040 omzet, Umaco Laren, Marga Rexwinkel, Janco Bakker, Akca,
+Sjoerd Oosterik, Alfred Berendijk). De 12 creditnota's zonder deal raken de nacalculatie niet.
+
 ## Korting naar rato — 2026-11-18
 
 Vraag van Jan: "rekent het systeem met het hele offertebedrag of per regel? Per regel wordt de korting
