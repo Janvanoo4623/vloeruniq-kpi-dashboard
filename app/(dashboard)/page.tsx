@@ -59,8 +59,11 @@ export default function OverzichtPage() {
   const gemOrder = orderwaarde(totals.acceptedRevenue, totals.acceptedCount);
   const gemOrderVorige = cmp ? orderwaarde(cmp.acceptedRevenue, cmp.acceptedCount) : null;
 
-  const marketingCost = adsDaily.reduce((t, d) => t + d.cost + (d.metaCost ?? 0), 0);
-  const prevMarketingCost = ref?.adsCost ? ref.adsCost.google + ref.adsCost.meta : null;
+  // Advertenties plus overige marketing uit Moneybird (Sellabees, SEO enz.).
+  const advertenties = adsDaily.reduce((t, d) => t + d.cost + (d.metaCost ?? 0), 0);
+  const overigeMarketing = adsDaily.reduce((t, d) => t + (d.otherCost ?? 0), 0);
+  const marketingCost = advertenties + overigeMarketing;
+  const prevMarketingCost = ref?.adsCost ? ref.adsCost.google + ref.adsCost.meta + (ref.adsCost.overig ?? 0) : null;
   const showMarketing = marketingCost > 0 || (prevMarketingCost ?? 0) > 0;
   // Alleen volle weken in de tegels: de lopende week is bijna leeg en leest als een dip.
   const wk = today.bars.weeks.filter((p) => !p.current);
@@ -168,7 +171,7 @@ export default function OverzichtPage() {
                 sample={sample}
               />
             }
-            deltaLabel={`${formatEuro(marketingCost)} aan advertenties`}
+            deltaLabel={overigeMarketing > 0 ? `${formatEuro(marketingCost)} aan marketing` : `${formatEuro(marketingCost)} aan advertenties`}
             bars={today.trends.marginAfterAds.slice(-12)}
           />
         )}

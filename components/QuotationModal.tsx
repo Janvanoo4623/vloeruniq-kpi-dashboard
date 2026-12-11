@@ -15,6 +15,7 @@ import { formatEuro, formatNumber, formatPercent, formatProduct } from '@/lib/fo
 import { formatQty, isExtraCode } from '@/lib/extras';
 import PriceInput from './PriceInput';
 import QuotationCorrection from './QuotationCorrection';
+import { MARGE_DOEL_PER_M2, MARGE_MIN_PER_M2, kortingsRuimte } from '@/lib/marge-doel';
 
 export const STATUS_STYLE: Record<QuotationStatus, string> = {
   accepted: 'bg-good-soft text-good ring-good/30',
@@ -335,6 +336,8 @@ export default function QuotationModal({
               className={marginColor(q.margin)}
             />
           </div>
+
+          <MargeDoelRegel q={q} />
 
           {bewerken && (
             <div className="mt-3 grid grid-cols-1 gap-3 rounded-xl border border-hair bg-sunk/40 p-3 sm:grid-cols-3">
@@ -701,6 +704,30 @@ function ToegevoegdeVloeren({
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * Marge per m² tegenover Jans doel (€20) en minimum (€14), en hoeveel korting er
+ * dan nog kan. Bij een open offerte is dat de vraag bij het nabellen; bij een
+ * geaccepteerde laat het zien of de klus binnen de grens bleef.
+ */
+function MargeDoelRegel({ q }: { q: QuotationRow }) {
+  const k = kortingsRuimte(q);
+  if (!k) return null;
+  const toon = { 'boven-doel': 'text-good', tussen: 'text-oak', 'onder-minimum': 'text-crit' }[k.niveau];
+  const open = q.status === 'open';
+  let tekst: string;
+  if (k.niveau === 'boven-doel')
+    tekst = `Ruimte voor korting: ${formatEuro(k.totDoel)} tot het doel van €${MARGE_DOEL_PER_M2}/m², ${formatEuro(k.totMinimum)} tot het minimum van €${MARGE_MIN_PER_M2}/m².`;
+  else if (k.niveau === 'tussen')
+    tekst = `Onder het doel van €${MARGE_DOEL_PER_M2}/m²${open ? ', korting liever niet' : ''}. Tot het minimum van €${MARGE_MIN_PER_M2}/m² is er nog ${formatEuro(k.totMinimum)}.`;
+  else tekst = `Onder het minimum van €${MARGE_MIN_PER_M2}/m²: ${formatEuro(-k.totMinimum)} te weinig marge${open ? ', geen korting meer' : ''}.`;
+  return (
+    <p className="mt-3 rounded-lg bg-sunk px-3 py-2 text-xs leading-relaxed text-ink-soft">
+      <span className={`font-semibold tabular-nums ${toon}`}>{formatEuro(k.perM2, true)} marge per m²</span>{' '}
+      <span className="text-ink-faint">(hele offerte, ex btw)</span>. {tekst}
+    </p>
   );
 }
 

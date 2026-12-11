@@ -28,6 +28,8 @@ en onderaan twee invulvelden voor de ploeg: "Gemeten m2's" en "Entreemat afmetin
 
 ## Open (gevraagd aan Jan)
 
-- Waar moet de werkbon komen (map in Google Drive, mail aan Jan, iets anders) en wanneer (zodra de
-  Datum uitvoering bekend is?). Daarna: n8n-flow die na de planning de werkbon maakt.
+- ~~Waar moet de werkbon komen?~~ **In een map in Google Drive** (Jan, 2026-12-11). Volgende stap: n8n
+  maakt na de planning een Google Doc in die map (Drive-upload van `werkbonHtml` met conversie naar Doc).
+  Nodig: een testmap, en de Google-koppeling in n8n met Drive-rechten (nu alleen Sheets).
+- Wanneer: zodra de Datum uitvoering bekend is (aanname, zelfde moment als de planning).
 - Vult de ploeg "Gemeten m2's" en "Entreemat afmeting" op papier in, of moet dat terug naar Teamleader?

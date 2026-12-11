@@ -446,7 +446,8 @@ export default async function ExportPage({
                 (p) =>
                   [`  waarvan ${PLATFORM_LABEL[p]}`, formatEuro(ads.platforms[p].totals.cost), ads.platforms[p].prevTotals && formatEuro(ads.platforms[p].prevTotals!.cost)] as [string, string, string | null],
               ),
-              ['Marge na marketing', formatEuro(t.totalMargin - adsTot.cost), v && adsVorig && formatEuro(v.totalMargin - adsVorig.cost)],
+              ['Overige marketing (Moneybird)', formatEuro(ads.overig?.totaal ?? 0), ads.overig?.vorig != null ? formatEuro(ads.overig.vorig) : null],
+              ['Marge na marketing', formatEuro(t.totalMargin - adsTot.cost - (ads.overig?.totaal ?? 0)), v && adsVorig && formatEuro(v.totalMargin - adsVorig.cost - (ads.overig?.vorig ?? 0))],
             ]}
             vergelijking={vorige != null}
           />

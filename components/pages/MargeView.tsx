@@ -8,6 +8,7 @@ import AttentionTable from '@/components/AttentionTable';
 import EmptyState from '@/components/pages/EmptyState';
 import InstallMixPanel from '@/components/pages/InstallMixPanel';
 import { perM2Stats } from '@/lib/insights';
+import { MARGE_DOEL_PER_M2, MARGE_MIN_PER_M2, kortingsRuimte } from '@/lib/marge-doel';
 import type { InstallMixPoint, InstallModeStat, ProductSpread } from '@/lib/insights';
 import ProductSpreadPanel from '@/components/pages/ProductSpreadPanel';
 import InvoicedMarginPanel from '@/components/pages/InvoicedMarginPanel';
@@ -47,6 +48,13 @@ export default function MargeView({
   const besteModus = modi[0];
   const slechtsteModus = modi[modi.length - 1];
   const zonder = perM2.m2Total - perM2.m2Priced;
+  // Jans grens per offerte (2026-12-11): doel €20/m², minimum €14/m², hele offerte.
+  const ruimtes = snap.quotations
+    .filter((q) => q.status === 'accepted')
+    .map(kortingsRuimte)
+    .filter((k) => k != null);
+  const onderMin = ruimtes.filter((k) => k.niveau === 'onder-minimum');
+  const bovenDoel = ruimtes.filter((k) => k.niveau === 'boven-doel').length;
   const inzichten: Insight[] = [
     {
       Icon: TrendingUp,
@@ -61,6 +69,19 @@ export default function MargeView({
           : '.'
       }`,
     },
+    ...(ruimtes.length >= 5
+      ? [
+          {
+            Icon: Ruler,
+            tone: onderMin.length > 0 ? ('warn' as const) : ('neutral' as const),
+            text: `**${bovenDoel} van de ${ruimtes.length}** geaccepteerde offertes halen het doel van €${MARGE_DOEL_PER_M2} marge per m²${
+              onderMin.length > 0
+                ? `; **${onderMin.length}** zitten onder het minimum van €${MARGE_MIN_PER_M2} (samen ${formatEuro(-onderMin.reduce((n, k) => n + k.totMinimum, 0))} te weinig).`
+                : ` en geen enkele zit onder het minimum van €${MARGE_MIN_PER_M2}.`
+            } Per offerte staat de ruimte voor korting in het offertevenster.`,
+          },
+        ]
+      : []),
     ...(besteModus && slechtsteModus && besteModus !== slechtsteModus
       ? [
           {

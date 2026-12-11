@@ -9,6 +9,8 @@
 // En sinds 2026-10-01 `invoicedMargin`: marge geteld op factuurdatum in plaats
 // van op de datum van akkoord, voor de Marge-pagina (lib/invoiced-margin.ts).
 import { getAdsRows } from './db';
+import { getMarketingOverig } from './moneybird';
+import { marketingIn, marketingPerDag } from './marketing-overig';
 import { summarizeInvoices } from './teamleader/invoices';
 import { snapshotForRange } from './range';
 import { perM2Stats, type PerM2Stats } from './insights';
@@ -28,8 +30,8 @@ export interface PeriodComparison {
   perM2: PerM2Stats;
   /** De openstaande stapel aan het eind van de periode: alles wat toen open stond, ook van vóór de periode. */
   openAtEnd: { count: number; value: number };
-  /** Advertentiekosten in die periode, per platform. */
-  adsCost: { google: number; meta: number };
+  /** Advertentiekosten in die periode, per platform, plus overige marketing uit Moneybird. */
+  adsCost: { google: number; meta: number; overig: number };
   /** Marge op de facturen van die periode (alleen het totaal, zonder regels). */
   invoicedMargin: number;
 }
@@ -86,10 +88,11 @@ export async function buildPeriodData(input: {
     return { count: p?.count ?? 0, value: p?.value ?? 0 };
   };
 
+  const marketingOverig = await getMarketingOverig();
   const adsCostIn = async (r: { from: string; to: string }) => {
     const rows = (await getAdsRows(r.from, r.to)) ?? [];
     const sum = (p: string) => Math.round(rows.filter((x) => x.platform === p).reduce((t, x) => t + x.cost, 0) * 100) / 100;
-    return { google: sum('google'), meta: sum('meta') };
+    return { google: sum('google'), meta: sum('meta'), overig: marketingIn(marketingOverig, r.from, r.to) };
   };
 
   const periodFor = async (r: { from: string; to: string }): Promise<PeriodComparison> => {
@@ -133,9 +136,17 @@ export async function buildPeriodData(input: {
     }
     byDay.set(r.date, e);
   }
+  // Overige marketing (Moneybird) als dagdeel, ook op dagen zonder advertenties.
+  for (const d of marketingPerDag(marketingOverig, from, to)) {
+    const e =
+      byDay.get(d.date) ??
+      { date: d.date, cost: 0, clicks: 0, impressions: 0, conversions: 0, metaCost: 0, metaClicks: 0, metaConversions: 0 };
+    e.otherCost = (e.otherCost ?? 0) + d.cost;
+    byDay.set(d.date, e);
+  }
   const r2 = (v: number) => Math.round(v * 100) / 100;
   const adsDaily = [...byDay.values()]
-    .map((d) => ({ ...d, cost: r2(d.cost), conversions: r2(d.conversions), metaCost: r2(d.metaCost), metaConversions: r2(d.metaConversions) }))
+    .map((d) => ({ ...d, cost: r2(d.cost), conversions: r2(d.conversions), metaCost: r2(d.metaCost), metaConversions: r2(d.metaConversions), otherCost: r2(d.otherCost ?? 0) }))
     .sort((a, b) => a.date.localeCompare(b.date));
 
   // De stapel kijkt naar álle offertes (ook van vóór de periode).

@@ -16,6 +16,7 @@
 // `moneybird` (productie, gezet met `npm run moneybird:token`) — zelfde patroon
 // als Google en Meta, omdat er op Vercel geen productie-env gezet kan worden.
 import { getAppSetting, setAppSetting } from './db';
+import { EMPTY_MARKETING_OVERIG, MARKETING_OVERIG_KEY, type MarketingOverigStore } from './marketing-overig';
 
 const API = 'https://moneybird.com/api/v2';
 const CONFIG_KEY = 'moneybird';
@@ -102,6 +103,11 @@ export async function storeMoneybirdConfig(cfg: MoneybirdConfig): Promise<void> 
 
 export async function getMoneybirdPL(): Promise<MoneybirdPL> {
   return getAppSetting<MoneybirdPL>(PL_KEY, EMPTY_PL).catch(() => EMPTY_PL);
+}
+
+/** Verkoopkosten per leverancier per maand (lib/marketing-overig.ts); leeg tot de eerste sync. */
+export async function getMarketingOverig(): Promise<MarketingOverigStore> {
+  return getAppSetting<MarketingOverigStore>(MARKETING_OVERIG_KEY, EMPTY_MARKETING_OVERIG).catch(() => EMPTY_MARKETING_OVERIG);
 }
 
 async function mbGet<T>(path: string, token: string): Promise<T> {
@@ -268,6 +274,49 @@ export async function fetchMoneybirdPL(cfg: MoneybirdConfig): Promise<MoneybirdP
   };
 }
 
+interface MbDocument {
+  date?: string | null;
+  contact?: { company_name?: string | null; firstname?: string | null; lastname?: string | null } | null;
+  details?: { ledger_account_id?: string | null; total_price_excl_tax_with_discount_base?: string | null }[];
+}
+
+/**
+ * Verkoopkosten per maand en per leverancier, uit inkoopfacturen en bonnen
+ * (zie lib/marketing-overig.ts). Alleen de regels op die grootboekrekening; een
+ * factuur met regels op meerdere rekeningen telt dus alleen voor zijn deel.
+ */
+export async function fetchVerkoopkosten(cfg: MoneybirdConfig, adminId: string, start: string): Promise<MarketingOverigStore> {
+  const base = `/${adminId}`;
+  const ledger = await mbGet<MbLedgerAccount[]>(`${base}/ledger_accounts.json`, cfg.token);
+  const rekening = ledger.find((l) => /^verkoopkosten$/i.test(l.name.trim()));
+  if (!rekening) return { rekening: 'Verkoopkosten', maanden: {}, updatedAt: new Date().toISOString() };
+  const periode = `${start.slice(0, 4)}${start.slice(5, 7)}..${ym(new Date())}`;
+  const maanden: MarketingOverigStore['maanden'] = {};
+  for (const soort of ['purchase_invoices', 'receipts']) {
+    for (let page = 1; page <= 50; page++) {
+      const docs = await mbGet<MbDocument[]>(
+        `${base}/documents/${soort}.json?filter=period:${periode}&per_page=100&page=${page}`,
+        cfg.token,
+      );
+      for (const d of docs) {
+        const maand = String(d.date ?? '').slice(0, 7);
+        if (!/^\d{4}-\d{2}$/.test(maand)) continue;
+        const naam =
+          d.contact?.company_name || [d.contact?.firstname, d.contact?.lastname].filter(Boolean).join(' ') || '(geen leverancier)';
+        for (const r of d.details ?? []) {
+          if (r.ledger_account_id !== rekening.id) continue;
+          const v = Number(r.total_price_excl_tax_with_discount_base ?? 0);
+          if (!Number.isFinite(v) || v === 0) continue;
+          maanden[maand] ??= {};
+          maanden[maand][naam] = r2((maanden[maand][naam] ?? 0) + v);
+        }
+      }
+      if (docs.length < 100) break;
+    }
+  }
+  return { rekening: rekening.name, maanden, updatedAt: new Date().toISOString() };
+}
+
 /** Zelfde contract als syncAds: nooit gooien, fout in de opslag zodat de pagina hem kan tonen. */
 export async function syncMoneybird(): Promise<{ ok: boolean; skipped?: boolean; error?: string; months?: number }> {
   const cfg = await getMoneybirdConfig();
@@ -275,6 +324,14 @@ export async function syncMoneybird(): Promise<{ ok: boolean; skipped?: boolean;
   try {
     const pl = await fetchMoneybirdPL(cfg);
     await setAppSetting(PL_KEY, pl);
+    // Overige marketing uit Verkoopkosten. Mislukt dit, dan blijft de vorige
+    // stand staan; het W&V-rapport is dan wel gewoon bijgewerkt.
+    try {
+      const admin = cfg.administrationId || (await mbGet<MbAdministration[]>('/administrations.json', cfg.token))[0]?.id;
+      if (admin) await setAppSetting(MARKETING_OVERIG_KEY, await fetchVerkoopkosten(cfg, admin, pl.periodStart || '2025-01-01'));
+    } catch (err) {
+      console.warn('[moneybird] verkoopkosten niet opgehaald:', err instanceof Error ? err.message : err);
+    }
     return { ok: true, months: pl.months.length };
   } catch (err) {
     const error = err instanceof Error ? err.message : String(err);

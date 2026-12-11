@@ -299,8 +299,8 @@ berichten = 5 (was 6 bij optellen), `act_`-voorvoegsel met of zonder ingevuld, v
 geeft een leesbare fout.
 
 **Omzet en marge uit Meta** = geaccepteerde offertes waarvan de deal leadbron **"Social media"**
-heeft (ook facebook/instagram/meta in de naam). Aanname: die leadbron staat voor betaalde én
-organische social; controleren met Jan zodra er cijfers zijn.
+heeft (ook facebook/instagram/meta in de naam). Die leadbron staat voor betaalde én
+organische social (bevestigd door Jan, 2026-12-11).
 
 **Tabblad Marketing** bovenaan altijd over alle kanalen: marge na marketing = totale marge −
 alle advertentiekosten, balk per kanaal, rendement per kanaal. Daaronder de keuze Alle kanalen
@@ -800,3 +800,28 @@ Gebouwd (sync, `lib/teamleader/matching.ts`; werkt pas na een backfill):
 - Getoetst op 1.477 regels van 464 gewonnen en open offertes (2026-12-04): 43 regels kregen een categorie,
   allemaal eerder onherkend; geen vloer of bestaand product veranderde. Regels met aantal 1 en een vast
   bedrag, "Totaalbedrag" en "Egaliseren, lijmen en leggen" blijven bewust onherkend.
+
+
+## Antwoorden Jan 2026-12-11: minimale marge, overige marketing, plinten
+
+**Minimale marge** (`lib/marge-doel.ts`). Jan stuurt op **€20 marge per m²** ex btw over de hele offerte
+(vloer + trappen, plinten enz.); **€14/m²** is het minimum. Marge per m² = totale marge van de offerte
+(`QuotationRow.margin`, incl. overige producten) / m² vloer. Het offertevenster toont de marge per m² en de
+ruimte voor korting tot €20 en tot €14 (in euro's ex btw); Marge → "In het kort" telt hoeveel geaccepteerde
+offertes het doel halen en hoeveel onder het minimum zitten. Zonder marge of zonder m² geen uitspraak.
+Stand 2026-12-11, geaccepteerd en aangemaakt in 2026: 99 boven €20, 63 tussen €14 en €20, 28 onder €14
+(19 zonder uitspraak); mediaan €20,18/m².
+
+**Overige marketing** (`lib/marketing-overig.ts`). Moneybird-rekening **Verkoopkosten** (€27.495 in 2026)
+is grotendeels geen marketing. Volgens Jan wel: Sellabees, Jasper, SEO Agency (linkbuilding) en Mark
+Bongers, samen **€7.752** in 2026 (precies wat de inkoopfacturen geven). Niet: Pijssep Management (€14.839),
+Hamat, sponsoring Excelsior '31, De Vloerkitkoning enz. De sync van Moneybird haalt de inkoopfacturen en
+bonnen op, telt de regels op Verkoopkosten per leverancier per maand (`app_settings.marketing_overig`), en
+alleen Jans leveranciers tellen als marketing. Per maand gelijk over de dagen verdeeld. Telt mee in **marge
+na marketing** (Overzicht, Marketing, Trends, export), niet in CPC of kosten per conversie. Een nieuwe
+marketingleverancier: toevoegen aan `STANDAARD_CONTACTEN`. "Reclame- en advertentiekosten" blijft erbuiten:
+dat is Google Ads, dat al rechtstreeks uit Google komt.
+
+**Plinten (alleen montage)**: de €8 in Prijzen is **per meter** (Jan). De eenheid was al m1, dus geen
+verschil in de cijfers. Let op: die code telt ook €10/m arbeid; als de €8 zelf al het montagetarief is,
+telt de arbeid dubbel (1 offerteregel, zie de diff van 2026-11-19).

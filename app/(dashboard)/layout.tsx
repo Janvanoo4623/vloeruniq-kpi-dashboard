@@ -10,7 +10,8 @@ import {
   getAppSetting,
   getAdsRows,
 } from '@/lib/db';
-import { getMoneybirdPL } from '@/lib/moneybird';
+import { getMarketingOverig, getMoneybirdPL } from '@/lib/moneybird';
+import { marketingPerDag } from '@/lib/marketing-overig';
 import { DEFAULT_START, START_KEY, invoicedByMonth } from '@/lib/resultaat';
 import { EMPTY_GOALS, computeBreakEven, computeCallList, computeMonthProgress, computeTileTrends, computeOverviewBars, type Goals } from '@/lib/today';
 import { computeAging } from '@/lib/teamleader/invoices';
@@ -36,7 +37,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const adsSinds = new Date(Date.parse(today) - (26 * 7 + 28) * 86400000).toISOString().slice(0, 10);
   const adsBelofte = getAdsRows(adsSinds, today);
   adsBelofte.catch(() => {}); // de fout komt bij de await hieronder; zo geen 'unhandled rejection' als iets anders eerst faalt
-  const [meta, invoices, quotations, prices, exclusions, resolveInput, deals, adjustments, pl, startMonth, goals] =
+  const [meta, invoices, quotations, prices, exclusions, resolveInput, deals, adjustments, pl, startMonth, goals, marketingOverig] =
     await Promise.all([
       getMeta(),
       getAllInvoices(),
@@ -49,6 +50,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       getMoneybirdPL(),
       getAppSetting<string>(START_KEY, DEFAULT_START).catch(() => DEFAULT_START),
       getAppSetting<Goals>('goals', EMPTY_GOALS).catch(() => EMPTY_GOALS),
+      getMarketingOverig(),
     ]);
 
   // Marges worden bij het lezen berekend uit de prijslijst en de kosten die op
@@ -76,7 +78,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const payments = computePaymentStats(invoices, today);
   const pricedCodes = prices.map((p) => p.code.toLowerCase());
   // Wat van de kalender afhangt, niet van de periodekiezer — zie lib/today.ts.
-  const adsVoorTrend = (await adsBelofte) ?? [];
+  // Plus overige marketing uit Moneybird (Verkoopkosten), als dagdeel van de maand.
+  const adsVoorTrend = [...((await adsBelofte) ?? []), ...marketingPerDag(marketingOverig, adsSinds, today)];
   const today_ = {
     trends: computeTileTrends(resolvedQuotations, exclusions, adsVoorTrend, today),
     bars: computeOverviewBars(resolvedQuotations, exclusions, today),

@@ -15,6 +15,8 @@ export interface AdsDayPoint {
   metaCost: number;
   metaClicks: number;
   metaConversions: number;
+  /** Overige marketing uit Moneybird (Verkoopkosten), dagdeel van de maand. */
+  otherCost?: number;
 }
 
 export type KpiUnit = 'eur' | 'count' | 'pct' | 'days';
@@ -62,7 +64,7 @@ export function buildKpiSeries(snapshot: Snapshot, ads: AdsDayPoint[], granulari
   const base = buildTimeSeries(snapshot, granularity);
   const bucketOf = (d: string) => (granularity === 'month' ? d.substring(0, 7) : getISOWeek(d));
 
-  const empty = () => ({ cost: 0, clicks: 0, conversions: 0, metaCost: 0, metaClicks: 0, metaConversions: 0 });
+  const empty = () => ({ cost: 0, clicks: 0, conversions: 0, metaCost: 0, metaClicks: 0, metaConversions: 0, otherCost: 0 });
   const adsBy = new Map<string, ReturnType<typeof empty>>();
   for (const d of ads) {
     const k = bucketOf(d.date);
@@ -73,6 +75,7 @@ export function buildKpiSeries(snapshot: Snapshot, ads: AdsDayPoint[], granulari
     e.metaCost += d.metaCost ?? 0;
     e.metaClicks += d.metaClicks ?? 0;
     e.metaConversions += d.metaConversions ?? 0;
+    e.otherCost += d.otherCost ?? 0;
     adsBy.set(k, e);
   }
 
@@ -97,7 +100,7 @@ export function buildKpiSeries(snapshot: Snapshot, ads: AdsDayPoint[], granulari
       metaCost: round2(a.metaCost),
       metaClicks: a.metaClicks,
       metaConversions: round2(a.metaConversions),
-      marginAfterAds: round2(p.margin - a.cost - a.metaCost),
+      marginAfterAds: round2(p.margin - a.cost - a.metaCost - a.otherCost),
     };
   });
 }

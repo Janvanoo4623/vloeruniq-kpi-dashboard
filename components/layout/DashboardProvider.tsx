@@ -42,7 +42,7 @@ export interface Comparison {
   /** Openstaande stapel aan het eind van die periode. */
   openAtEnd?: { count: number; value: number };
   /** Advertentiekosten in die periode, per kanaal. */
-  adsCost?: { google: number; meta: number };
+  adsCost?: { google: number; meta: number; overig?: number };
   /** Marge op de facturen van die periode. */
   invoicedMargin?: number;
 }

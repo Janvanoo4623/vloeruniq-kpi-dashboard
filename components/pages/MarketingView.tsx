@@ -99,7 +99,9 @@ export default function MarketingView({ initial }: { initial: AdsPayload }) {
   const nWeken = ads.total.byWeek.length;
   const isLopend = (i: number) => loopt && i === nWeken - 1;
   const volleWeken = loopt ? ads.total.byWeek.slice(0, -1) : ads.total.byWeek;
-  const kosten = tt.cost;
+  // Marge na marketing: advertenties plus overige marketing uit Moneybird.
+  const overig = ads.overig?.totaal ?? 0;
+  const kosten = tt.cost + overig;
   const gewonnen = heroPlatforms.reduce((t, p) => t + p.leads.count, 0);
   const gewonnenOmzet = heroPlatforms.reduce((t, p) => t + p.leads.revenue, 0);
   // Loopt een gekoppeld platform achter op de gekozen periode?
@@ -136,12 +138,21 @@ export default function MarketingView({ initial }: { initial: AdsPayload }) {
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.2fr_1fr]">
           <HeroCard
             label="Marge na marketing"
-            status={totals.totalMargin > 0 ? `${formatPercent(Math.round((kosten / totals.totalMargin) * 1000) / 10)} van de marge naar advertenties` : undefined}
+            status={totals.totalMargin > 0 ? `${formatPercent(Math.round((kosten / totals.totalMargin) * 1000) / 10)} van de marge naar marketing` : undefined}
             tone="neutral"
             value={totals.totalMargin - kosten}
             format={(v) => formatEuro(v)}
             valueTone={totals.totalMargin - kosten < 0 ? 'crit' : undefined}
-            sub={<>{formatEuro(totals.totalMargin)} marge in deze periode, min {formatEuro(kosten)} aan advertenties</>}
+            sub={
+              overig > 0 ? (
+                <>
+                  {formatEuro(totals.totalMargin)} marge in deze periode, min {formatEuro(tt.cost)} aan advertenties en{' '}
+                  {formatEuro(overig)} overige marketing
+                </>
+              ) : (
+                <>{formatEuro(totals.totalMargin)} marge in deze periode, min {formatEuro(kosten)} aan advertenties</>
+              )
+            }
             progress={{
               value: totals.totalMargin > 0 ? Math.max(0, (totals.totalMargin - kosten) / totals.totalMargin) : 0,
               label: 'deel van de marge dat overblijft',
@@ -150,6 +161,13 @@ export default function MarketingView({ initial }: { initial: AdsPayload }) {
             {heroPlatforms.slice(0, 2).map((p) => (
               <MiniStat key={p.platform} label={PLATFORM_LABEL[p.platform]} value={formatEuro(p.cost)} sub="kosten in de periode" />
             ))}
+            {overig > 0 && (
+              <MiniStat
+                label="Overige marketing"
+                value={formatEuro(overig)}
+                sub={ads.overig.perContact.map((c) => `${c.naam.replace(/\s+B\.?V\.?$/i, '')} ${formatEuro(c.bedrag)}`).join(' · ')}
+              />
+            )}
           </HeroCard>
           <InsightCard
             title="Rendement per kanaal"

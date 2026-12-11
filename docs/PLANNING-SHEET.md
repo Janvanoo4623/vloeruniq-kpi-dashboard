@@ -272,7 +272,7 @@ Vervangt "Overig van de maand" en "zelfde maand → niets" hierboven. Code: `pla
   zodat een klus in een tab met een andere indeling de goede kolommen krijgt.
 - Gesimuleerd op de export van 19/11: elke datum landt waar Jan hem zelf zou zetten.
 
-## Deal verloren (besluit Jasper 2026-12-09, bevestiging Jan gevraagd)
+## Deal verloren (besluit Jasper 2026-12-09, bevestigd door Jan 2026-12-11)
 
 - Een verloren deal haalt de klus uit de planning: `mode: 'verloren'` in `/api/planning/plaats` →
   `deleteDimension` op de rijen die n8n schreef (gevonden op `teamleader:` of `deal:` in de notitie).
@@ -286,7 +286,8 @@ Vervangt "Overig van de maand" en "zelfde maand → niets" hierboven. Code: `pla
 - Volgorde bij livegang: eerst het dashboard deployen, dán n8n. Een oud endpoint maakt van een onbekende
   modus `nieuw` en zou de verloren klus juist aanmaken.
 
-Nog open: "Alleen leveren" in K of J (gevraagd aan Jan).
+"Alleen leveren": de m² in kolom **K** (Jan, 2026-12-11). Zo werkte het al: een vloer zonder legservice
+gaat naar K, niet naar J, en telt dus niet mee in het maandtotaal.
 
 ## Google-koppeling — eigen OAuth-client (en later de instructie voor Jan)
 

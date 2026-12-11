@@ -3,6 +3,8 @@
 // (bij het wisselen van periode) en het exportrapport — zodat die drie nooit
 // iets anders zeggen.
 import { getAdsRows, getAdsMeta, getAdsBudgets, getAppSetting, type AdsMeta } from './db';
+import { getMarketingOverig } from './moneybird';
+import { marketingIn, marketingPerContact } from './marketing-overig';
 import {
   adsTotals,
   adsByWeek,
@@ -41,6 +43,12 @@ export interface AdsPayload {
   /** Alle platforms samen. */
   total: { totals: AdsTotals; prevTotals: AdsTotals | null; byWeek: AdsWeekPoint[] };
   platforms: Record<AdsPlatform, PlatformAds>;
+  /**
+   * Overige marketing uit Moneybird (Verkoopkosten: Sellabees, SEO enz., zie
+   * lib/marketing-overig.ts). Telt mee in de marge na marketing, niet in CPC of
+   * kosten per conversie: daar hoort alleen het advertentiegeld bij.
+   */
+  overig: { totaal: number; vorig: number | null; perContact: { naam: string; bedrag: number }[] };
 }
 
 const DAY = 86400000;
@@ -72,7 +80,7 @@ export async function buildAdsPayload(from: string, to: string, compare = 'none'
   const months = monthsInRange(from, to).slice(-12);
   const budgetFrom = `${months[0] ?? from.substring(0, 7)}-01`;
 
-  const [rows, prevRows, budgetRows, googleSync, metaSync, googleBudgets, metaBudgets, gaql, metaCfg] = await Promise.all([
+  const [rows, prevRows, budgetRows, googleSync, metaSync, googleBudgets, metaBudgets, gaql, metaCfg, marketingOverig] = await Promise.all([
     getAdsRows(from, to),
     prev ? getAdsRows(prev.from, prev.to) : Promise.resolve<AdsDailyRow[] | null>([]),
     getAdsRows(budgetFrom, to),
@@ -82,6 +90,7 @@ export async function buildAdsPayload(from: string, to: string, compare = 'none'
     getAdsBudgets('meta'),
     getAppSetting<{ token?: string } | null>('ads_gaql', null).catch(() => null),
     getAppSetting<{ token?: string } | null>('ads_meta', null).catch(() => null),
+    getMarketingOverig(),
   ]);
 
   const available = rows !== null;
@@ -116,6 +125,11 @@ export async function buildAdsPayload(from: string, to: string, compare = 'none'
     platforms: {
       google: block('google', googleSync, googleBudgets, Boolean(process.env.GAQL_TOKEN || gaql?.token)),
       meta: block('meta', metaSync, metaBudgets, Boolean((process.env.META_ACCESS_TOKEN && process.env.META_AD_ACCOUNT_ID) || metaCfg?.token)),
+    },
+    overig: {
+      totaal: marketingIn(marketingOverig, from, to),
+      vorig: prev ? marketingIn(marketingOverig, prev.from, prev.to) : null,
+      perContact: marketingPerContact(marketingOverig, from, to),
     },
   };
 }
