@@ -54,8 +54,12 @@ In workflow `buYLH9yMcyY3mZNn`, tak na *Plek bepalen (dashboard)*:
    `https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive.file`
    (met een spatie ertussen) → Save → **Reconnect** → inloggen → Geavanceerd → Ga naar Vloeruniq n8n →
    Toestaan.
-3. Daarna: verbinding *Plek bepalen (dashboard)* → *Werkbon?* toevoegen en publiceren (tot dan hangt de
-   tak los, zodat er geen foutmails komen).
+3. Daarna: verbinding *Plek bepalen (dashboard)* → *Werkbon?* toevoegen en publiceren.
+
+**Stand 2026-12-12: aan.** Scope toegevoegd en opnieuw gekoppeld (let op: bij het inloggen het vinkje
+voor Drive aanzetten; zonder dat gaf Google "insufficient authentication scopes", run 233). Getest op
+Zolare (offerte 1280): run 236 maakte de map en het Doc, run 237 werkte hetzelfde Doc bij. De prullenbak
+bij een verloren deal is nog niet live getest.
 
 **Bij livegang**: zelfde stappen voor de credential op info@vloeruniq.nl; de map verschijnt dan in die
 Drive (naam zonder "(TEST)" maken), en die map deelt Jan met wie de werkbonnen moet zien.
