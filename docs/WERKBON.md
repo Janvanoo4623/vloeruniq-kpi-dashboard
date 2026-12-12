@@ -28,8 +28,34 @@ en onderaan twee invulvelden voor de ploeg: "Gemeten m2's" en "Entreemat afmetin
 
 ## Open (gevraagd aan Jan)
 
-- ~~Waar moet de werkbon komen?~~ **In een map in Google Drive** (Jan, 2026-12-11). Volgende stap: n8n
-  maakt na de planning een Google Doc in die map (Drive-upload van `werkbonHtml` met conversie naar Doc).
-  Nodig: een testmap, en de Google-koppeling in n8n met Drive-rechten (nu alleen Sheets).
+- ~~Waar moet de werkbon komen?~~ **In een map in Google Drive** (Jan, 2026-12-11). Gebouwd, zie hieronder.
 - Wanneer: zodra de Datum uitvoering bekend is (aanname, zelfde moment als de planning).
 - Vult de ploeg "Gemeten m2's" en "Entreemat afmeting" op papier in, of moet dat terug naar Teamleader?
+
+## Werkbon in Google Drive (n8n, TEST) — 2026-12-12
+
+In workflow `buYLH9yMcyY3mZNn`, tak na *Plek bepalen (dashboard)*:
+- **Werkbon?** (switch op `actie` van de planning): `nieuw`, `verplaatst`, `dag aangepast`, `al goed` →
+  maken of bijwerken; `verwijderd` (deal verloren) → naar de prullenbak (30 dagen terug te halen).
+- **Werkbon (dashboard)** → `/api/werkbon` geeft `naam` ("Werkbon week 51 – Naam (Offerte 1273)") en
+  `docHtml` (inline opmaak, want Docs negeert een `<style>`-blok; invulvelden als underscores).
+  Klantgegevens uit *Gegevens samenvoegen* (`werkbonKlant`: straat, postcode, plaats, mobiel).
+- Map **"Werkbonnen (TEST)"** in de Drive van het Google-account van de koppeling; n8n maakt hem zelf aan
+  als hij er niet is. Scope **`drive.file`**: n8n ziet en wijzigt alleen bestanden die het zelf maakte,
+  niet de rest van de Drive.
+- Eén Google Doc per offerte: Drive-upload (multipart, HTML → `application/vnd.google-apps.document`)
+  met `appProperties.quotationId`. Volgende keer wordt hetzelfde Doc gevonden en bijgewerkt (nieuwe
+  inhoud en naam; Drive bewaart de vorige versie), dus geen dubbele werkbonnen.
+
+**Aanzetten** (eenmalig, Jasper):
+1. Google Cloud, project *Vloeruniq n8n* (jaspervdheide@gmail.com): **Google Drive API → Enable**
+   (https://console.cloud.google.com/apis/library/drive.googleapis.com).
+2. n8n → Credentials → **Google - OAuth API** → Scope:
+   `https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive.file`
+   (met een spatie ertussen) → Save → **Reconnect** → inloggen → Geavanceerd → Ga naar Vloeruniq n8n →
+   Toestaan.
+3. Daarna: verbinding *Plek bepalen (dashboard)* → *Werkbon?* toevoegen en publiceren (tot dan hangt de
+   tak los, zodat er geen foutmails komen).
+
+**Bij livegang**: zelfde stappen voor de credential op info@vloeruniq.nl; de map verschijnt dan in die
+Drive (naam zonder "(TEST)" maken), en die map deelt Jan met wie de werkbonnen moet zien.
