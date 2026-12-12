@@ -178,3 +178,40 @@ export function werkbonHtml(w: Werkbon): string {
 </body>
 </html>`;
 }
+
+/**
+ * Dezelfde werkbon voor een Google Doc (n8n uploadt hem naar Drive met conversie).
+ * Docs negeert een <style>-blok grotendeels, dus alles inline en zonder lijnen:
+ * de invulvelden zijn underscores, zoals op papier.
+ */
+export function werkbonDocHtml(w: Werkbon): string {
+  const k = w.klant;
+  const klantRegels = [k.naam, k.adres, [k.postcode, k.plaats].filter(Boolean).join(' '), k.land, k.telefoon].filter(
+    (r): r is string => !!r && r.trim() !== '',
+  );
+  const p = (tekst: string, extra = '') =>
+    `<p style="font-family:Arial;font-size:12pt;font-weight:bold;margin:0;${extra}">${tekst}</p>`;
+  const leeg = '<p style="margin:0">&nbsp;</p>';
+  return `<!doctype html>
+<html lang="nl"><head><meta charset="utf-8"><title>Werkbon ${esc(k.naam)}</title></head>
+<body>
+<p style="font-family:Arial;font-size:22pt;font-weight:bold;text-align:right;margin:0">Vloeruni<span style="color:#22cb63">q</span>.nl</p>
+${leeg}
+<p style="font-family:Arial;font-size:18pt;font-weight:bold;text-align:center;margin:0">Werkbon</p>
+${leeg}
+${p(`Week: ${w.week ?? 'nog niet bekend'}`)}
+${leeg}
+${p('Gegevens klant:')}
+${leeg}
+${klantRegels.map((r) => p(esc(r))).join('\n')}
+${leeg}
+${p('Gegevens project:')}
+${leeg}
+${w.regels.map((r) => p(esc(r))).join('\n')}
+${leeg}${leeg}
+<p style="font-family:Arial;font-size:12pt;margin:0">Gemeten m2's: ______________________________</p>
+${leeg}
+<p style="font-family:Arial;font-size:12pt;margin:0">Entreemat afmeting: __________________________</p>
+${w.offerteNaam ? `${leeg}${leeg}<p style="font-family:Arial;font-size:8pt;color:#888888;margin:0">${esc(w.offerteNaam)}${w.datum ? ` · uitvoering ${esc(w.datum)}` : ''}</p>` : ''}
+</body></html>`;
+}

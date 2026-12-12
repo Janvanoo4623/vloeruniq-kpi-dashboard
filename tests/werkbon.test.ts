@@ -47,3 +47,14 @@ test('werkbon: week uit de datum uitvoering, klant en invulvelden in de HTML', (
   assert.equal(maakWerkbon({ klant: { naam: 'x' }, lines: [], datumUitvoering: null }).week, null);
   assert.match(werkbonHtml(maakWerkbon({ klant: { naam: '<b>' }, lines: [] })), /&lt;b&gt;/);
 });
+
+test('werkbon: Doc-versie heeft alles inline en invulvelden als underscores', async () => {
+  const { maakWerkbon, werkbonDocHtml } = await import('../lib/werkbon');
+  const w = maakWerkbon({ klant: { naam: 'A & B', plaats: 'Hengelo' }, lines: [{ description: 'PVC Stroken P400', quantity: 16, amount: 800 }], datumUitvoering: '2026-12-14' });
+  const html = werkbonDocHtml(w);
+  assert.ok(!html.includes('<style'));
+  assert.ok(html.includes('Week: 51'));
+  assert.ok(html.includes('A &amp; B'));
+  assert.ok(html.includes('16m2 PVC Stroken P400'));
+  assert.ok(html.includes("Gemeten m2's: ___"));
+});
