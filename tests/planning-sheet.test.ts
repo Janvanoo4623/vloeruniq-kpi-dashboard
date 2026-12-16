@@ -409,3 +409,33 @@ test('planning: deal verloren → rijen van n8n weg, met een mail wat er stond; 
   assert.equal(niets.actie, 'niet gevonden');
   assert.equal(niets.requests.length, 0);
 });
+
+test('planning: verhuizen neemt de hele rij mee (opmaak, K, dagen); de tekst van de oude startdag gaat naar de nieuwe', () => {
+  const tab = decTab();
+  tab.grid[5][1] = t('Starten Gleddis en Endri'); // dinsdag 8 dec
+  tab.grid[5][10] = t('alleen leveren');
+  // Naar donderdag 17 dec (week 51): invoegen op rij 11, kopie van rij 6, dinsdag leeg, donderdag de ploeg.
+  const r = placeJob({ tabs: [tab], target: planningTarget('2026-12-17'), rows: zonnebelt, quotationId: 'q1', offerteNaam: 'x', mode: 'wijziging' });
+  assert.equal(r.actie, 'verplaatst');
+  const kopie = r.requests.find((q: any) => q.copyPaste) as any;
+  assert.deepEqual(kopie.copyPaste.source, { sheetId: 12, startRowIndex: 5, endRowIndex: 6 });
+  assert.deepEqual(kopie.copyPaste.destination, { sheetId: 12, startRowIndex: 10, endRowIndex: 11 });
+  // Kopie vóór de cellen uit Teamleader, en het verwijderen als laatste.
+  const i = (f: (q: any) => boolean) => r.requests.findIndex(f);
+  assert.ok(i((q) => q.copyPaste) < i((q) => q.updateCells?.start.columnIndex === 6));
+  assert.ok(r.requests.at(-1) && (r.requests.at(-1) as any).deleteDimension);
+  assert.deepEqual(cel(r.requests, 'B', 10).updateCells.rows[0].values[0], {});
+  assert.equal(cel(r.requests, 'D', 10).updateCells.rows[0].values[0].userEnteredValue.stringValue, 'Starten Gleddis en Endri');
+  // Naar een eerdere week (boven de oude plek): de bron schuift mee met de ingevoegde rijen.
+  const eerder = placeJob({ tabs: [decTab()], target: planningTarget('2026-12-01'), rows: zonnebelt, quotationId: 'q1', offerteNaam: 'x', mode: 'wijziging' });
+  const k2 = eerder.requests.find((q: any) => q.copyPaste) as any;
+  assert.deepEqual(k2.copyPaste.source, { sheetId: 12, startRowIndex: 7, endRowIndex: 8 });
+  assert.deepEqual(k2.copyPaste.destination, { sheetId: 12, startRowIndex: 3, endRowIndex: 4 });
+});
+
+test('planning: naar een tab met een andere indeling → geen kopie (kolommen staan elders)', () => {
+  const jaar: TabGrid = { sheetId: 20, title: '2027', grid: grid(6) };
+  const r = placeJob({ tabs: [decTab(), jaar], target: { ...planningTarget('2027-03-01'), tabKey: '2027', tab: '2027', layout: 'oud', block: null }, rows: zonnebelt, quotationId: 'q1', offerteNaam: 'x', mode: 'wijziging' });
+  assert.equal(r.actie, 'verplaatst');
+  assert.equal(r.requests.some((q: any) => q.copyPaste), false);
+});

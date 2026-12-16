@@ -606,8 +606,9 @@ const datumUitNotitie = (note: string): string | undefined => /(?:^|\n)datum:(\S
  * - Andere datum, zelfde weekblok → alleen "Starten" naar de nieuwe dagkolom
  *   (de oude alleen weg als daar nog precies "Starten" staat).
  * - Andere datum, ander blok of andere tab → verhuizen: nieuwe rijen in het
- *   juiste weekblok (G–M vers uit Teamleader, Opmerkingen gaan mee), oude rijen
- *   weg. A–E gaan bewust niet mee: die dagen kloppen niet meer (besluit 2026-11-19).
+ *   juiste weekblok, oude rijen weg. De hele rij gaat mee, met opmaak (Jan
+ *   2026-12-16, was eerst alleen G–M + Opmerkingen); G–M komen daarna vers uit
+ *   Teamleader en wat op de oude startdag stond, schuift naar de nieuwe.
  * - Nergens gevonden → bij akkoord (`nieuw`) aanmaken, bij een gewijzigde deal
  *   (`wijziging`) niets: dan is het een klus die Jan zelf typte.
  * - Deal verloren (`verloren`, besluit Jasper 2026-12-09) → de rijen van n8n
@@ -688,6 +689,20 @@ export function placeJob(args: {
     herkomst = `Verplaatst van ${gevonden.tab.title}${bronBlokNaam ? `, ${bronBlokNaam}` : ''}`;
   }
 
+  // De hele rij gaat mee (Jan, 2026-12-16): wat de planner in de dagkolommen,
+  // K of de opmaak zette, blijft bij de klus. Alleen bij maand → maand, want
+  // dan staan de kolommen op dezelfde plek. Wat er op de oude startdag stond
+  // ("Starten Gleddis en Endri") komt op de nieuwe startdag.
+  const heleRij = !!gevonden && layoutForTab(gevonden.tab.title) === 'maand' && target.layout === 'maand';
+  let oudeStartDag: string | undefined;
+  let oudeStartTekst = '';
+  if (gevonden && heleRij) {
+    const oud = datumUitNotitie(gevonden.note);
+    oudeStartDag = oud && oud !== 'geen' ? DAG_KOLOMMEN[weekVan(oud)?.dagIndex ?? 9] : undefined;
+    oudeStartTekst = oudeStartDag ? cellText(gevonden.tab.grid[gevonden.start]?.[col(oudeStartDag)]) : '';
+    if (target.dag && oudeStartTekst && rows[0] && rows[0][target.dag] == null) rows[0][target.dag] = oudeStartTekst;
+  }
+
   const zelfdeTab = gevonden?.tab.sheetId === doel.sheetId;
   const ins = placeRows({
     grid: doel.grid,
@@ -705,6 +720,29 @@ export function placeJob(args: {
     return { actie: 'al goed', tab: doel.title, rij: ins.rij, requests: [], waarschuwingen: ins.waarschuwingen };
   }
   const requests = [...ins.requests];
+  if (gevonden && heleRij) {
+    const at = ins.rij - 1;
+    const n = Math.min(gevonden.count, rows.length);
+    // Ingevoegd boven de oude klus in dezelfde tab: die staat dan n rijen lager.
+    const bron = gevonden.start + (zelfdeTab && at <= gevonden.start ? rows.length : 0);
+    const extra: unknown[] = [
+      {
+        copyPaste: {
+          source: { sheetId: gevonden.tab.sheetId, startRowIndex: bron, endRowIndex: bron + n },
+          destination: { sheetId: doel.sheetId, startRowIndex: at, endRowIndex: at + n },
+          pasteType: 'PASTE_NORMAL',
+        },
+      },
+    ];
+    // De oude startdag leeg, als die tekst naar de nieuwe startdag ging.
+    if (oudeStartDag && oudeStartTekst && target.dag && target.dag !== oudeStartDag) {
+      extra.push({
+        updateCells: { start: { sheetId: doel.sheetId, rowIndex: at, columnIndex: col(oudeStartDag) }, rows: [{ values: [{}] }], fields: 'userEnteredValue' },
+      });
+    }
+    // Na invoegen + wit maken (de eerste twee), vóór de cellen uit Teamleader: die winnen.
+    requests.splice(2, 0, ...extra);
+  }
   if (gevonden) {
     // Rijen die boven de oude klus in dezelfde tab zijn ingevoegd, schuiven hem omlaag.
     const shift = zelfdeTab && ins.rij - 1 <= gevonden.start ? rows.length : 0;

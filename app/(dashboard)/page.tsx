@@ -152,10 +152,11 @@ export default function OverzichtPage() {
         <StatTile
           Icon={Layers}
           label="Verkochte m²"
-          href="/planning"
+          href="/offertes"
           value={formatNumber(totals.m2Sold)}
           delta={<CalmDelta pct={deltaPct(totals.m2Sold, cmp?.m2Sold)} label={vergelijk} sample={sample} />}
-          deltaLabel={vergelijk}
+          // Op datum akkoord, niet op datum uitvoering: Planning telt wat er gelegd wordt (Jan, 2026-12-16).
+          deltaLabel={`verkocht, op datum akkoord · ${vergelijk}`}
           bars={wk.map((p) => p.m2)}
         />
         {showMarketing && (
