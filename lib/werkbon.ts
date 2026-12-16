@@ -119,6 +119,16 @@ export function maakWerkbon(input: {
   };
 }
 
+/**
+ * De weekmap in Drive (Jan, 2026-12-16: werkbonnen per week in een mapje).
+ * ISO-jaar, zodat 29 december 2026 in "Week 53 – 2026" of "Week 01 – 2027"
+ * komt zoals de week echt heet. Sorteert goed op naam dankzij de voorloopnul.
+ */
+export function werkbonWeekmap(datum: string | null): string {
+  const w = datum ? weekVan(datum) : null;
+  return w ? `Week ${String(w.week).padStart(2, '0')} – ${w.jaar}` : 'Zonder datum';
+}
+
 const esc = (s: string): string =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 

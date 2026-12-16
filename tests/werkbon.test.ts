@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { maakWerkbon, werkbonHtml, werkbonRegel } from '../lib/werkbon';
+import { maakWerkbon, werkbonHtml, werkbonRegel, werkbonWeekmap } from '../lib/werkbon';
 
 const r = (description: string, quantity: number, amount = 100) => werkbonRegel({ description, quantity, amount });
 
@@ -57,4 +57,11 @@ test('werkbon: Doc-versie heeft alles inline en invulvelden als underscores', as
   assert.ok(html.includes('A &amp; B'));
   assert.ok(html.includes('16m2 PVC Stroken P400'));
   assert.ok(html.includes("Gemeten m2's: ___"));
+});
+
+test('werkbon: weekmap op ISO-week en ISO-jaar, met voorloopnul', () => {
+  assert.equal(werkbonWeekmap('2027-01-18'), 'Week 03 – 2027');
+  assert.equal(werkbonWeekmap('2026-12-16'), 'Week 51 – 2026');
+  assert.equal(werkbonWeekmap('2027-01-01'), 'Week 53 – 2026'); // vrijdag 1 jan 2027 hoort bij week 53 van 2026
+  assert.equal(werkbonWeekmap(null), 'Zonder datum');
 });

@@ -7,7 +7,7 @@
 // Zelfde sleutel als de planning (Bearer, lib/planning-token).
 import { NextResponse } from 'next/server';
 import { linesFromQuotation } from '@/lib/planning-sheet';
-import { maakWerkbon, werkbonDocHtml, werkbonHtml, type WerkbonKlant, type WerkbonLineInput } from '@/lib/werkbon';
+import { maakWerkbon, werkbonDocHtml, werkbonHtml, werkbonWeekmap, type WerkbonKlant, type WerkbonLineInput } from '@/lib/werkbon';
 import { authorized } from '@/lib/planning-token';
 
 export const runtime = 'nodejs';
@@ -42,5 +42,5 @@ export async function POST(request: Request) {
   // docHtml: voor de Google Doc in Drive (n8n). Bestandsnaam erbij, zodat n8n
   // daar geen eigen regel voor hoeft te hebben.
   const naam = `Werkbon week ${werkbon.week ?? '–'} – ${body.klant.naam}${body.offerteNaam ? ` (${body.offerteNaam})` : ''}`;
-  return NextResponse.json({ ok: true, werkbon, naam, html: werkbonHtml(werkbon), docHtml: werkbonDocHtml(werkbon) });
+  return NextResponse.json({ ok: true, werkbon, naam, weekmap: werkbonWeekmap(werkbon.datum), html: werkbonHtml(werkbon), docHtml: werkbonDocHtml(werkbon) });
 }
